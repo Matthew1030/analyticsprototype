@@ -29,7 +29,7 @@ export function Cash() {
       <Band type="kpi" />
       <KpiStrip ids={['cash', 'cash_pct_npsr', 'cash_lt90_pct', 'patient_cash', 'pos_collections', 'refunds', 'contractual_adj_dollars']} />
       <KpiStrip ids={['admin_adj', 'charity', 'bad_debt', 'bad_debt_pct', 'denial_writeoffs', 'denial_wo_pct_npsr', 'npsr']} />
-      <KpiStrip ids={['net_collection_rate', 'payment_variance_pct', 'retractions', 'retraction_pct_cash', 'service_month_yield', 'cost_to_collect']} />
+      <KpiStrip ids={['cash_pct_gross', 'net_collection_rate', 'payment_variance_pct', 'retractions', 'retraction_pct_cash', 'service_month_yield', 'cost_to_collect']} />
       <Bands
         trend={[
           [<CashVsGoal months={18} />, <MonthPace />],

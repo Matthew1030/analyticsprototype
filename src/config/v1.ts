@@ -134,13 +134,17 @@ export function kpiMetrics(k: KpiSpec): string[] {
   return [];
 }
 
-/** Performance vs. Target: the v1 (B) metrics by RCM area. */
+/**
+ * Performance vs. Target: the 16 v1 (B) metrics by RCM area. Gross replaces net where the catalog
+ * has a gross version (FN-02, CA-13, AR-06); DN-16 stays on NPSR. Second values on a KPI card (DNFB $,
+ * the scrubber stage, Gross A/R $) are on the card only, not rows of the table.
+ */
 export const V1B_ELT_GROUPS: { name: string; metrics: string[] }[] = [
-  { name: 'Financial', metrics: ['gross_charges', 'npsr'] },
-  { name: 'Cash', metrics: ['cash', 'cash_pct_gross', 'cash_pct_npsr'] },
-  { name: 'A/R', metrics: ['gross_ar_days', 'gross_ar', 'net_ar_days', 'net_ar', 'ar_gt90_pct'] },
+  { name: 'Financial', metrics: ['gross_charges'] },
+  { name: 'Cash', metrics: ['cash', 'cash_pct_gross'] },
+  { name: 'A/R', metrics: ['gross_ar_days', 'ar_gt90_pct'] },
   { name: 'Denials', metrics: ['denial_dollar_rate', 'denial_dollars', 'denial_wo_pct_npsr'] },
-  { name: 'Billing', metrics: ['clean_claim_rate', 'dnfb_dollars', 'dnfb_days', 'dnsp_dollars', 'dnsp_days'] },
+  { name: 'Billing', metrics: ['clean_claim_rate', 'dnfb_days'] },
   { name: 'Mid-cycle', metrics: ['documentation_denial_rate', 'coding_denial_rate'] },
   { name: 'Patient Access', metrics: ['front_end_denial_rate', 'fin_clearance_rate', 'pos_collections', 'pos_pct_sp_cash'] },
 ];
@@ -152,16 +156,15 @@ const M: Cadence[] = ['month'];
 /**
  * Reporting periods at which each Performance vs. Target metric is available and meaningful. At a
  * period not listed, the metric is hidden from the table (no blank row). Rules: A/R is calculated
- * from month-end snapshots (month only); DNFB and DNSP from weekly snapshots (week and month);
- * metrics measured against net revenue (NPSR, cash %, write-off %) are monthly; the others are
- * calculated from daily data.
+ * from month-end snapshots (month only); DNFB from weekly snapshots (week and month); ratios of cash
+ * or write-offs to revenue are monthly; the others are calculated from daily data.
  */
 export const V1B_FREQUENCY: Record<string, Cadence[]> = {
-  gross_charges: D, npsr: M,
-  cash: D, cash_pct_gross: M, cash_pct_npsr: M,
-  gross_ar_days: M, gross_ar: M, net_ar_days: M, net_ar: M, ar_gt90_pct: M,
+  gross_charges: D,
+  cash: D, cash_pct_gross: M,
+  gross_ar_days: M, ar_gt90_pct: M,
   denial_dollar_rate: D, denial_dollars: D, denial_wo_pct_npsr: M,
-  clean_claim_rate: D, dnfb_dollars: W, dnfb_days: W, dnsp_dollars: W, dnsp_days: W,
+  clean_claim_rate: D, dnfb_days: W,
   documentation_denial_rate: D, coding_denial_rate: D,
   front_end_denial_rate: D, fin_clearance_rate: D, pos_collections: D, pos_pct_sp_cash: D,
 };
@@ -177,8 +180,11 @@ export const V1B_ELT_TABS: { id: string; label: string; groups: string[] }[] = [
   { id: 'access', label: 'Patient Access', groups: ['Patient Access'] },
 ];
 
-/** Every metric that v1 (B) shows: the Performance vs. Target metrics (the KPI cards use a subset). */
+/** The 16 v1 (B) metrics: the Performance vs. Target rows. */
 export const V1B_METRICS = V1B_ELT_GROUPS.flatMap((g) => g.metrics);
+
+/** Second values shown on a v1 (B) KPI card only (not table rows): DNFB $, the scrubber stage, Gross A/R $. */
+export const V1B_CARD_ONLY = [...new Set(CADENCES.flatMap((c) => V1B_ELT_CADENCES[c].kpis.flatMap(kpiMetrics)))].filter((id) => !V1B_METRICS.includes(id));
 
 /** v1 (B) has the ELT Summary only (and the prototype Metric Dictionary). No analytics views. */
 export const V1B_PAGES: PageId[] = ['executive', 'dictionary'];

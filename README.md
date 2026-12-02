@@ -38,9 +38,12 @@ v1 (B) is the simple, lovable, complete (SLC) proposal: the ELT Summary only, wi
 views. An ELT user opens it and sees overall RCM performance with no set-up. The Daily, Weekly and
 Monthly tabs are one global filter: the tab sets the period type, the six headline KPI cards for
 that period, and the metrics in Performance vs. Target. The KPI cards are a curated snapshot; the
-table shows every v1 (B) metric available at that period (`V1B_FREQUENCY` in `src/config/v1.ts`)
-and hides the others completely (no blank rows). For example, NPSR and A/R are hidden by day, and
-DNFB days stays in the Monthly table though it is not a Monthly KPI. A KPI card metric that the
+table holds the 16 v1 (B) metrics, gross in place of net where the catalog has a gross version
+(FN-02, CA-13, AR-06; DN-16 stays on NPSR). It shows the metrics available at that period
+(`V1B_FREQUENCY` in `src/config/v1.ts`: 11 by day, 12 by week, 16 by month) and hides the others
+completely (no blank rows). For example, A/R is hidden by day and week, and DNFB days stays in the
+Monthly table though it is not a Monthly KPI. Second values on a KPI card (DNFB $, the scrubber
+stage, Gross A/R $) are on the card only. A KPI card metric that the
 data holds only by month (A/R) or by week (DNFB) shows its latest snapshot with an "As of <date>"
 label. The card edge and tint show the status (green on target, amber watch, red
 off target, grey no target). Performance vs. Target is the detail view: Summary or Table (by day,
@@ -52,7 +55,7 @@ week, month, quarter or year), with CSV export.
 | Analytics | Denials page only, on one screen: KPI strip (DN-05, DN-04, PA-02, CO-04, CD-02, DN-15, DN-16), denied $ by reason, by payor group and by hospital, and the denial decomposition (hospital, reason, payor group). KPI cards do not drill. | Not shown (removed in this revision) | Every page and tab |
 | Worklists | Not shown | Not shown | Shown (planned for v2) |
 | Filters | Period, compare, region, facility type, hospital, payor group, denial reason. Click a bar to cross-filter. | Period and hospital (ELT Summary bar). The KPI tab sets the period type. | Every filter, plus payer, service, RCM area, root cause |
-| Metric Dictionary | The 10 v1 (A) metrics | The v1 (B) metrics (Performance vs. Target) | Every metric |
+| Metric Dictionary | The 10 v1 (A) metrics | The 16 v1 (B) metrics (Performance vs. Target) | Every metric |
 
 FN-01, FN-02, AR-03, AR-04, CA-13, DN-05, PA-22 and PA-58 have no target in `config/targets.config.json`, so they show "No
 target" and a grey edge. The scope of both v1 options is in one file, `src/config/v1.ts`; a test
