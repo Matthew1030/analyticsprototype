@@ -35,22 +35,29 @@ The **Version** switch in the prototype controls bar shows one of three scopes. 
 concept. The plain URL shows v1 (B).
 
 v1 (B) is the simple, lovable, complete (SLC) proposal: the ELT Summary only, with no analytics
-views. An ELT user opens it and sees overall RCM performance with no set-up. Daily, Weekly and
-Monthly tabs each hold six headline KPI cards; the tab sets the period type for the whole page. A
-metric that the data holds only by month (A/R) or by week (DNFB) shows its latest snapshot with an
-"As of <date>" label. The card edge and tint show the status (green on target, amber watch, red
+views. An ELT user opens it and sees overall RCM performance with no set-up. The Daily, Weekly and
+Monthly tabs are one global filter: the tab sets the period type, the six headline KPI cards for
+that period, and the metrics in Performance vs. Target. The KPI cards are a curated snapshot; the
+table holds the 16 v1 (B) metrics, gross in place of net where the catalog has a gross version
+(FN-02, CA-13, AR-06; DN-16 stays on NPSR). It shows the metrics available at that period
+(`V1B_FREQUENCY` in `src/config/v1.ts`: 11 by day, 12 by week, 16 by month) and hides the others
+completely (no blank rows). For example, A/R is hidden by day and week, and DNFB days stays in the
+Monthly table though it is not a Monthly KPI. Second values on a KPI card (DNFB $, the scrubber
+stage, Gross A/R $) are on the card only. A KPI card metric that the
+data holds only by month (A/R) or by week (DNFB) shows its latest snapshot with an "As of <date>"
+label. The card edge and tint show the status (green on target, amber watch, red
 off target, grey no target). Performance vs. Target is the detail view: Summary or Table (by day,
 week, month, quarter or year), with CSV export.
 
 | | v1 (A) | v1 (B) (default) | Full concept |
 |---|---|---|---|
-| ELT Summary | Six KPI cards in revenue-cycle order: PA-22, PA-02, CO-04 / BL-01, BL-08, DN-04. No Performance Trends. Performance vs. Target has the same six metrics, grouped by revenue-cycle stage (Patient Access, Coding, Billing, Denials). A row click shows or hides the metric on Selected Metric Trends. Only DN-04 opens an analytics page (Denials). | Three KPI tabs, six cards each. **Daily**: DNFB $ and days (EHR: BL-07, BL-08; scrubber: BL-10, BL-09), CA-01, denial worklist (open denied $ and count), two placeholders (metric to be confirmed), DN-04. **Weekly**: BL-08 with BL-07, CA-01, AR-05 with AR-04, AR-07, DN-04, BL-01. **Monthly**: FN-01, CA-01, CA-03, AR-05, AR-07, DN-04. KPI cards do not drill. Performance vs. Target in four tabs: Financial / Cash / AR · Denials · Billing / Mid-Cycle · Patient Access. A row click shows or hides the metric on Selected Metric Trends. | Everything |
+| ELT Summary | Six KPI cards in revenue-cycle order: PA-22, PA-02, CO-04 / BL-01, BL-08, DN-04. No Performance Trends. Performance vs. Target has the same six metrics, grouped by revenue-cycle stage (Patient Access, Coding, Billing, Denials). A row click shows or hides the metric on Selected Metric Trends. Only DN-04 opens an analytics page (Denials). | Three reporting-period tabs (one filter for the KPI cards and Performance vs. Target), six cards each. **Daily**: DN-04 with DN-05 (gross initial denial rate, % and $), CA-01, DNFB $ and days (EHR: BL-07, BL-08; scrubber: BL-10, BL-09), denial worklist (open denied $ and count), two placeholders (metric to be confirmed). **Weekly**: DN-04, CA-01, DNFB $ and days (EHR and scrubber), FN-02 (gross revenue), BL-01, AR-07. **Monthly**: DN-04, CA-01, FN-02, CA-13 (cash % of gross revenue), AR-06 with AR-03, AR-07. KPI cards do not drill. Performance vs. Target in four tabs: Financial / Cash / AR · Denials · Billing / Mid-Cycle · Patient Access, with only the metrics available at the period (a tab with none is left out). A row click shows or hides the metric on Selected Metric Trends. | Everything |
 | Analytics | Denials page only, on one screen: KPI strip (DN-05, DN-04, PA-02, CO-04, CD-02, DN-15, DN-16), denied $ by reason, by payor group and by hospital, and the denial decomposition (hospital, reason, payor group). KPI cards do not drill. | Not shown (removed in this revision) | Every page and tab |
 | Worklists | Not shown | Not shown | Shown (planned for v2) |
 | Filters | Period, compare, region, facility type, hospital, payor group, denial reason. Click a bar to cross-filter. | Period and hospital (ELT Summary bar). The KPI tab sets the period type. | Every filter, plus payer, service, RCM area, root cause |
-| Metric Dictionary | The 10 v1 (A) metrics | The v1 (B) metrics (Performance vs. Target) | Every metric |
+| Metric Dictionary | The 10 v1 (A) metrics | The 16 v1 (B) metrics (Performance vs. Target) | Every metric |
 
-FN-01, DN-05, PA-22 and PA-58 have no target in `config/targets.config.json`, so they show "No
+FN-01, FN-02, AR-03, AR-04, CA-13, DN-05, PA-22 and PA-58 have no target in `config/targets.config.json`, so they show "No
 target" and a grey edge. The scope of both v1 options is in one file, `src/config/v1.ts`; a test
 (`tests/v1.test.ts`) checks the codes, the order and that every v1 metric is in the current dataset
 (so v1 shows no asterisk).

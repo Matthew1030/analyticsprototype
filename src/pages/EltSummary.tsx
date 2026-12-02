@@ -14,13 +14,15 @@
 // Performance vs. Target grouped by stage. A row click puts the metric on the Selected Metric
 // Trends chart. Only the KPI cards in the option's drill list open an analytics page.
 //
-// v1 (B): the ELT Summary is the only dashboard. Daily, Weekly and Monthly tabs each hold six
-// headline KPI cards; the tab sets the period type, so Performance vs. Target and the trend follow
-// it. A metric that is calculated only by week or by month (DNFB, A/R) shows its latest snapshot,
-// labeled "As of <date>". The KPI cards do not drill through.
+// v1 (B): the ELT Summary is the only dashboard. The Daily, Weekly and Monthly tabs are one global
+// filter over the page: the tab sets the period type, the six headline KPI cards for that period,
+// and the metrics in Performance vs. Target (only the metrics available at that period, see
+// V1B_FREQUENCY; the others are hidden, with no blank rows). The trend follows the period type. A
+// KPI card metric that is calculated only by week or by month (DNFB, A/R) shows its latest
+// snapshot, labeled "As of <date>". The KPI cards do not drill through.
 
 import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { CADENCES, DNFB_SPLIT, isV1, kpiMetrics, V1_SCOPE, type Cadence, type KpiSpec, type V1Version } from '../config/v1';
+import { availableAt, CADENCES, DNFB_SPLIT, isV1, kpiMetrics, V1_SCOPE, type Cadence, type KpiSpec, type V1Version } from '../config/v1';
 import { shortDayLabel } from '../data/dates';
 import { FIELD_LABEL, type SelField } from '../engine/engine';
 import { FRAMEWORK, FRAMEWORK_BY_ID } from '../engine/framework';
@@ -83,14 +85,26 @@ function row(id: string, v: MetricValue): Row {
 /** Metrics checked for the selected-metric trend, each with its fixed series color. */
 interface Chosen { ids: string[]; color: Record<string, string> }
 
+/** v1 (B) reporting period: the tab for the period type (a period type with no tab opens Monthly). */
+const cadenceOf = (k: PeriodKind): Cadence => ((CADENCES as string[]).includes(k) ? k as Cadence : 'month');
+
 export function EltSummary() {
-  const { engine, period, compare, sel, go, ds, version, toast } = useApp();
+  const { engine, period, compare, sel, go, ds, version, toast, setPeriodKind } = useApp();
   const v1 = isV1(version);
-  const groups = isV1(version) ? V1_GROUPS[version] : FULL_GROUPS;
+  const cadence = version === 'v1b' ? cadenceOf(period.kind) : undefined;
+  // v1 (B): a period type with no tab (quarter, year to date, rolling 12 months) opens the Monthly tab.
+  useEffect(() => { if (cadence && cadence !== period.kind) setPeriodKind(cadence); }, [cadence, period.kind, setPeriodKind]);
+  // v1 (B): only the metrics available at the reporting period. A group with none is left out.
+  const groups = useMemo(() => {
+    const all = isV1(version) ? V1_GROUPS[version] : FULL_GROUPS;
+    if (!cadence) return all;
+    return all.map((g) => ({ ...g, metrics: g.metrics.filter((m) => availableAt(m.id, cadence)) })).filter((g) => g.metrics.length > 0);
+  }, [version, cadence]);
   const kpis = isV1(version) ? V1_SCOPE[version].eltKpis : ELT_KPIS;
   const v1Drill = isV1(version) ? V1_SCOPE[version].drill : {};
   // v1 (B): Performance vs. Target in tabs, so that the page fits one screen.
-  const tabDefs = isV1(version) ? V1_SCOPE[version].eltTabs : undefined;
+  // A tab with no metric at the reporting period is left out.
+  const tabDefs = useMemo(() => (isV1(version) ? V1_SCOPE[version].eltTabs?.filter((t) => groups.some((g) => t.groups.includes(g.name))) : undefined), [version, groups]);
   const tabGroups = useMemo(() => (tabDefs ?? []).map((t) => groups.filter((g) => t.groups.includes(g.name)).flatMap((g) => g.metrics.map((m) => m.id))), [tabDefs, groups]);
   const tabStatus = useGroupStatus(tabGroups);
   const tabs: TabDef[] = (tabDefs ?? [{ id: 'all', label: '', groups: [] }]).map((t, i) => ({ id: t.id, label: t.label, status: tabDefs ? tabStatus[i] : undefined }));
@@ -110,14 +124,20 @@ export function EltSummary() {
     [engine, cols, sel]);
 
   const [chosen, setChosen] = useState<Chosen>(() => ({ ids: DEFAULT_CHOSEN[version], color: Object.fromEntries(DEFAULT_CHOSEN[version].map((id, i) => [id, SERIES[i]])) }));
+  // v1 (B): a metric hidden at the new reporting period comes off the trend chart.
+  useEffect(() => {
+    if (!cadence) return;
+    setChosen((c) => {
+      const ids = c.ids.filter((id) => availableAt(id, cadence));
+      return ids.length === c.ids.length ? c : { ids, color: Object.fromEntries(ids.map((id) => [id, c.color[id]])) };
+    });
+  }, [cadence]);
   const pick = useMetricPicker(chosen, setChosen);
   // v1 has no metric analysis pages: a row click puts the metric on (or takes it off) the trend chart.
   const onRow = v1 ? (id: string) => { const why = pick.blocked(id); if (why) toast(why); else pick.toggle(id); } : open;
 
-  return (
-    <div className="elt">
-      <EltHeader />
-
+  const body = (
+    <>
       {version === 'v1b' ? <CadenceKpis /> : (
         <Sec id="elt-kpi" title="Key Performance Indicators" meta={period.label}>
           <div className={`elt-kpis ${v1 ? 'elt-kpis-3' : ''}`}>
@@ -161,6 +181,13 @@ export function EltSummary() {
           <SelectedTrend chosen={chosen} cols={cols} grid={grid} grain={grain} height={version === 'v1b' ? 236 : 300} />
         </Sec>
       </div>
+    </>
+  );
+
+  return (
+    <div className="elt">
+      <EltHeader />
+      {cadence ? <CadenceTabs cadence={cadence}>{body}</CadenceTabs> : body}
     </div>
   );
 }
@@ -358,31 +385,40 @@ function cardValue(id: string, p: Period, engine: ReturnType<typeof useApp>['eng
   };
 }
 
-/** Daily, Weekly and Monthly tabs. The tab sets the period type for the whole page. */
-function CadenceKpis() {
-  const { engine, period, sel, setPeriodKind, version } = useApp();
+/**
+ * Daily, Weekly and Monthly tabs: the one reporting-period filter for the page. The tab panel holds
+ * both the KPI cards and Performance vs. Target, so that one choice visibly sets both.
+ */
+function CadenceTabs({ cadence, children }: { cadence: Cadence; children: ReactNode }) {
+  const { setPeriodKind, version } = useApp();
   const cadences = isV1(version) ? V1_SCOPE[version].cadences : undefined;
-  const cadence: Cadence = (CADENCES as string[]).includes(period.kind) ? period.kind as Cadence : 'month';
-  // A period type with no tab (quarter, year to date, rolling 12 months) opens the Monthly tab.
-  useEffect(() => { if (cadence !== period.kind) setPeriodKind('month'); }, [cadence, period.kind, setPeriodKind]);
+  if (!cadences) return <>{children}</>;
+  const tabs: TabDef[] = CADENCES.map((c) => ({ id: c, label: cadences[c].label }));
+  return (
+    <div className="elt-cadence">
+      <TabBox id="elt-cadence" tabs={tabs} current={cadence} onOpen={(id) => setPeriodKind(id as Cadence)} label="Reporting period">
+        {children}
+      </TabBox>
+    </div>
+  );
+}
+
+/** The six headline KPI cards for the reporting period (v1 (B)). */
+function CadenceKpis() {
+  const { engine, period, sel, version } = useApp();
+  const cadences = isV1(version) ? V1_SCOPE[version].cadences : undefined;
+  const cadence = cadenceOf(period.kind);
   const values = useMemo(() => {
     const ids = [...new Set((cadences?.[cadence].kpis ?? []).flatMap(kpiMetrics))];
     return Object.fromEntries(ids.map((id) => [id, cardValue(id, period, engine, sel)])) as Record<string, CardValue>;
   }, [cadences, cadence, period, engine, sel]);
   if (!cadences) return null;
-  const tabs: TabDef[] = CADENCES.map((c) => ({ id: c, label: cadences[c].label }));
   return (
-    <section className="elt-sec" aria-labelledby="elt-kpi">
-      <div className="elt-sec-head">
-        <h2 id="elt-kpi">Key Performance Indicators</h2>
-        <span className="elt-meta">{period.label}</span>
+    <Sec id="elt-kpi" title="Key Performance Indicators" meta={`${cadences[cadence].label} · ${period.label}`}>
+      <div className="elt-kpis elt-kpis-3">
+        {cadences[cadence].kpis.map((k, i) => <SpecCard key={`${cadence}-${i}`} k={k} values={values} />)}
       </div>
-      <TabBox id="elt-cadence" tabs={tabs} current={cadence} onOpen={(id) => setPeriodKind(id as Cadence)} label="Key Performance Indicators by period">
-        <div className="elt-kpis elt-kpis-3">
-          {cadences[cadence].kpis.map((k, i) => <SpecCard key={`${cadence}-${i}`} k={k} values={values} />)}
-        </div>
-      </TabBox>
-    </section>
+    </Sec>
   );
 }
 
