@@ -763,7 +763,7 @@ code, .mono { font-family: var(--mono); font-size: 11px; }
 .app-v1b .elt-table tr.elt-group td { padding: 3px 10px; }
 .app-v1b .elt-multi .elt-note.muted { display: none; }
 
-/* v1 (B) ELT Summary: Daily / Weekly / Monthly KPI tabs. Cards do not drill through. */
+/* v1 (B) ELT Summary: Daily / Weekly / Monthly tabs, one period filter over the KPI cards and Performance vs. Target. Cards do not drill through. */
 .app-v1b #elt-cadence-panel { padding: 8px; background: var(--surface-3); }
 .elt-kpi.elt-kpi-static { cursor: default; }
 .elt-kpi.elt-kpi-static:hover { border-color: var(--line); box-shadow: none; }

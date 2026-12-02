@@ -1163,6 +1163,15 @@ export const METRICS: MetricDef[] = [
     sourceFields: ['transaction.amount', 'transaction.posting_date', 'account.discharge_date'], fact: 'acc',
     compute: (c) => { const b = cashByAge(c.e, c.r.startDay, c.r.endDay, c.sel, CASH_AGE); const t = b.reduce((a, x) => a + x, 0); return div(b[0] + b[1] + b[2], t); },
   },
+  {
+    // Added for the v1 (B) Monthly KPIs. Same-period gross revenue (no lag): to be confirmed with the client.
+    id: 'cash_pct_gross', code: 'CA-13', name: 'Cash as % of gross revenue', short: 'Cash % gross rev', area: 'Cash', unit: 'pct', direction: 'up', type: 'flow', page: 'cash', finest: 'month',
+    definition: 'Cash posted in the period as a percentage of gross revenue (gross charges for accounts discharged) in the same period.',
+    calculation: '(Cash Posted ÷ Gross Revenue $ by discharge date) × 100',
+    formula: 'Cash posted / gross revenue',
+    sourceFields: ['transaction.amount', 'account.gross_charges', 'account.discharge_date'], fact: 'acc',
+    compute: (c) => div(cash(c), gross(c)),
+  },
 ];
 
 /** Cash by discharge age buckets of the workbook (Cash by Discharge Age). */

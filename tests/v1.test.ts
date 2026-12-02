@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-  CADENCES, kpiMetrics, V1_DENIAL_KPIS, V1_DRILL, V1_ELT_GROUPS, V1_ELT_KPIS, V1_METRICS, V1_PAGES, V1_SCOPE,
+  availableAt, CADENCES, kpiMetrics, V1B_FREQUENCY, V1_DENIAL_KPIS, V1_DRILL, V1_ELT_GROUPS, V1_ELT_KPIS, V1_METRICS, V1_PAGES, V1_SCOPE,
   V1B_ELT_CADENCES, V1B_ELT_GROUPS, V1B_ELT_TABS, V1B_METRICS, V1B_PAGES, type KpiSpec,
 } from '../src/config/v1';
 import { notInDataset } from '../src/config/datasetGaps';
@@ -50,9 +50,9 @@ describe('v1 (B) scope', () => {
   });
 
   it('shows the agreed KPIs in each tab, in order', () => {
-    expect(V1B_ELT_CADENCES.day.kpis.map(card)).toEqual(['dnfb-split', 'CA-01', 'denial-worklist', 'placeholder', 'placeholder', 'DN-04']);
-    expect(V1B_ELT_CADENCES.week.kpis.map(card)).toEqual(['BL-08/BL-07', 'CA-01', 'AR-05/AR-04', 'AR-07', 'DN-04', 'BL-01']);
-    expect(V1B_ELT_CADENCES.month.kpis.map(card)).toEqual(['FN-01', 'CA-01', 'CA-03', 'AR-05', 'AR-07', 'DN-04']);
+    expect(V1B_ELT_CADENCES.day.kpis.map(card)).toEqual(['DN-04/DN-05', 'CA-01', 'dnfb-split', 'denial-worklist', 'placeholder', 'placeholder']);
+    expect(V1B_ELT_CADENCES.week.kpis.map(card)).toEqual(['DN-04', 'CA-01', 'dnfb-split', 'FN-02', 'BL-01', 'AR-07']);
+    expect(V1B_ELT_CADENCES.month.kpis.map(card)).toEqual(['DN-04', 'CA-01', 'FN-02', 'CA-13', 'AR-06/AR-03', 'AR-07']);
   });
 
   it('puts every metric in Performance vs. Target once, including every metric on a KPI card', () => {
@@ -68,6 +68,29 @@ describe('v1 (B) scope', () => {
     const tabbed = V1B_ELT_TABS.flatMap((t) => t.groups);
     expect(new Set(tabbed).size).toBe(tabbed.length);
     expect([...tabbed].sort()).toEqual(V1B_ELT_GROUPS.map((g) => g.name).sort());
+  });
+
+  it('gives every Performance vs. Target metric its reporting periods, within what the data can calculate', () => {
+    expect(Object.keys(V1B_FREQUENCY).sort()).toEqual([...V1B_METRICS].sort());
+    for (const id of V1B_METRICS) {
+      const f = V1B_FREQUENCY[id];
+      expect(f.length, id).toBeGreaterThan(0);
+      expect(f, id).toContain('month');
+      const finest = METRIC_BY_ID[id].finest;
+      if (finest === 'month') expect(f, id).toEqual(['month']);
+      if (finest === 'week') expect(f, id).not.toContain('day');
+    }
+  });
+
+  it('shows the frequency-specific table: monthly-only metrics hidden by day, others kept by month', () => {
+    const at = (c: 'day' | 'week' | 'month') => V1B_METRICS.filter((id) => availableAt(id, c));
+    expect(at('day')).not.toContain('npsr');
+    expect(at('day')).not.toContain('dnfb_days');
+    expect(at('week')).toContain('dnfb_days');
+    expect(at('week')).not.toContain('gross_ar_days');
+    expect(at('month')).toEqual(V1B_METRICS);
+    // A metric can be in the table without being one of the period's six KPIs (e.g. DNFB days by month).
+    expect(V1B_ELT_CADENCES.month.kpis.flatMap(kpiMetrics)).not.toContain('dnfb_days');
   });
 
   it('has the ELT Summary and the Metric Dictionary only (no analytics views), with no drill-through', () => {

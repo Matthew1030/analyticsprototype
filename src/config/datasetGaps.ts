@@ -50,6 +50,7 @@ export const WORKBOOK_SOURCE: Record<string, string> = {
   cash: 'Cash Posted $',
   cash_goal: 'Cash goal % (setting) × NPSR with 2 Month Lag',
   cash_pct_npsr: 'Cash Posted % NPSR (2 month lag)',
+  cash_pct_gross: 'Cash Posted $ / Gross Revenue $',
   patient_cash: 'Cash Posted Self Pay',
   refunds: 'Refunds',
   // A/R

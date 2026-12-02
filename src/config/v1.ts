@@ -2,8 +2,10 @@
 // options, or the full concept with every planned page:
 // - v1 (A): the first v1 proposal (six ELT KPIs, one Denials page).
 // - v1 (B): the simple, lovable, complete (SLC) proposal: the ELT Summary only, with Daily,
-//   Weekly and Monthly tabs of six headline KPIs each, and Performance vs. Target in four tabs
-//   (Financial / Cash / AR, Denials, Billing / Mid-Cycle, Patient Access). No analytics views.
+//   Weekly and Monthly tabs. The tab is one global period filter: it sets the six headline KPIs and
+//   the metrics in Performance vs. Target (only the metrics available at that period). Performance
+//   vs. Target is in four tabs (Financial / Cash / AR, Denials, Billing / Mid-Cycle, Patient
+//   Access). No analytics views.
 //   This is the default.
 // This file is the one place that says what each v1 option holds.
 
@@ -76,33 +78,44 @@ export type KpiSpec =
 
 export type Cadence = 'day' | 'week' | 'month';
 
-/** ELT Summary tabs (Daily, Weekly, Monthly), each with six headline KPI cards, two rows of three. */
+/**
+ * ELT Summary reporting-period tabs (Daily, Weekly, Monthly), each with six headline KPI cards, two
+ * rows of three. The tab is the one period filter for the page: it sets the KPI cards and the
+ * metrics in Performance vs. Target (see V1B_FREQUENCY).
+ */
 export const V1B_ELT_CADENCES: Record<Cadence, { label: string; kpis: KpiSpec[] }> = {
   day: {
     label: 'Daily',
     kpis: [
-      { kind: 'dnfb-split' }, // BL-07 / BL-08 (EHR), BL-10 / BL-09 (scrubber)
+      { kind: 'pair', id: 'denial_dollar_rate', secondary: 'denial_dollars' }, // DN-04 / DN-05 (% first: it has the target)
       'cash', // CA-01
+      { kind: 'dnfb-split' }, // BL-07 / BL-08 (EHR), BL-10 / BL-09 (scrubber)
       { kind: 'denial-worklist' },
       { kind: 'placeholder' },
       { kind: 'placeholder' },
-      'denial_dollar_rate', // DN-04
     ],
   },
   week: {
     label: 'Weekly',
     kpis: [
-      { kind: 'pair', id: 'dnfb_days', secondary: 'dnfb_dollars' }, // BL-08 / BL-07 (days first: it has the target)
-      'cash', // CA-01
-      { kind: 'pair', id: 'net_ar_days', secondary: 'net_ar' }, // AR-05 / AR-04
-      'ar_gt90_pct', // AR-07
       'denial_dollar_rate', // DN-04
+      'cash', // CA-01
+      { kind: 'dnfb-split' }, // BL-07 / BL-08 (EHR), BL-10 / BL-09 (scrubber)
+      'gross_charges', // FN-02 (gross revenue)
       'clean_claim_rate', // BL-01
+      'ar_gt90_pct', // AR-07
     ],
   },
   month: {
     label: 'Monthly',
-    kpis: ['npsr', 'cash', 'cash_pct_npsr', 'net_ar_days', 'ar_gt90_pct', 'denial_dollar_rate'],
+    kpis: [
+      'denial_dollar_rate', // DN-04
+      'cash', // CA-01
+      'gross_charges', // FN-02 (gross revenue)
+      'cash_pct_gross', // CA-13
+      { kind: 'pair', id: 'gross_ar_days', secondary: 'gross_ar' }, // AR-06 / AR-03
+      'ar_gt90_pct', // AR-07
+    ],
   },
 };
 export const CADENCES: Cadence[] = ['day', 'week', 'month'];
@@ -123,14 +136,38 @@ export function kpiMetrics(k: KpiSpec): string[] {
 
 /** Performance vs. Target: the v1 (B) metrics by RCM area. */
 export const V1B_ELT_GROUPS: { name: string; metrics: string[] }[] = [
-  { name: 'Financial', metrics: ['npsr'] },
-  { name: 'Cash', metrics: ['cash', 'cash_pct_npsr'] },
-  { name: 'A/R', metrics: ['net_ar_days', 'net_ar', 'ar_gt90_pct'] },
+  { name: 'Financial', metrics: ['gross_charges', 'npsr'] },
+  { name: 'Cash', metrics: ['cash', 'cash_pct_gross', 'cash_pct_npsr'] },
+  { name: 'A/R', metrics: ['gross_ar_days', 'gross_ar', 'net_ar_days', 'net_ar', 'ar_gt90_pct'] },
   { name: 'Denials', metrics: ['denial_dollar_rate', 'denial_dollars', 'denial_wo_pct_npsr'] },
   { name: 'Billing', metrics: ['clean_claim_rate', 'dnfb_dollars', 'dnfb_days', 'dnsp_dollars', 'dnsp_days'] },
   { name: 'Mid-cycle', metrics: ['documentation_denial_rate', 'coding_denial_rate'] },
   { name: 'Patient Access', metrics: ['front_end_denial_rate', 'fin_clearance_rate', 'pos_collections', 'pos_pct_sp_cash'] },
 ];
+
+const D: Cadence[] = ['day', 'week', 'month'];
+const W: Cadence[] = ['week', 'month'];
+const M: Cadence[] = ['month'];
+
+/**
+ * Reporting periods at which each Performance vs. Target metric is available and meaningful. At a
+ * period not listed, the metric is hidden from the table (no blank row). Rules: A/R is calculated
+ * from month-end snapshots (month only); DNFB and DNSP from weekly snapshots (week and month);
+ * metrics measured against net revenue (NPSR, cash %, write-off %) are monthly; the others are
+ * calculated from daily data.
+ */
+export const V1B_FREQUENCY: Record<string, Cadence[]> = {
+  gross_charges: D, npsr: M,
+  cash: D, cash_pct_gross: M, cash_pct_npsr: M,
+  gross_ar_days: M, gross_ar: M, net_ar_days: M, net_ar: M, ar_gt90_pct: M,
+  denial_dollar_rate: D, denial_dollars: D, denial_wo_pct_npsr: M,
+  clean_claim_rate: D, dnfb_dollars: W, dnfb_days: W, dnsp_dollars: W, dnsp_days: W,
+  documentation_denial_rate: D, coding_denial_rate: D,
+  front_end_denial_rate: D, fin_clearance_rate: D, pos_collections: D, pos_pct_sp_cash: D,
+};
+
+/** True when the metric is shown in Performance vs. Target for the reporting period. */
+export const availableAt = (id: string, c: Cadence) => (V1B_FREQUENCY[id] ?? D).includes(c);
 
 /** Performance vs. Target tabs: the group names in each tab. Denials has a tab of its own. */
 export const V1B_ELT_TABS: { id: string; label: string; groups: string[] }[] = [
