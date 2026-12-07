@@ -8,7 +8,7 @@ import { Engine, FIELD_LABEL, type SelField, type Selections } from '../engine/e
 import { availablePeriods, makePeriod, quarterOfMonth, type CompareMode, type Period, type PeriodKind } from '../engine/periods';
 import { memberLabel } from '../services/analytics';
 import type { RcmArea } from '../engine/metrics';
-import { isV1, V1_SCOPE, VERSION_QUERY, type Version } from '../config/v1';
+import { isV1, V1_PAGES, VERSION_QUERY, type Version } from '../config/v1';
 
 export type PageId =
   | 'executive' | 'cycle' | 'ar' | 'denials' | 'cash' | 'access' | 'midcycle' | 'billing' | 'payers' | 'facilities'
@@ -41,7 +41,7 @@ interface AppState {
   specMode: boolean;
   audience: Audience;
   setAudience: (a: Audience) => void;
-  /** Prototype-only release switch: v1 (A), v1 (B) (default) or the full concept. Kept in the URL (?v=a, ?v=full). */
+  /** Prototype-only release switch: v1 (default) or the full concept. Kept in the URL (?v=full). */
   version: Version;
   setVersion: (v: Version) => void;
   /** RCM area filter: limits which metrics appear in scorecards and the catalog. */
@@ -91,17 +91,16 @@ function parseHash(): Route {
   return { page, params };
 }
 
-/** Version from the URL query: "?v=full" is the full concept, "?v=a" is v1 (A); anything else is v1 (B). */
+/** Version from the URL query: "?v=full" is the full concept; anything else is v1. */
 function readVersion(): Version {
   try {
-    const q = new URLSearchParams(location.search).get('v');
-    return q === VERSION_QUERY.full ? 'full' : q === VERSION_QUERY.v1 ? 'v1' : 'v1b';
-  } catch { return 'v1b'; }
+    return new URLSearchParams(location.search).get('v') === VERSION_QUERY.full ? 'full' : 'v1';
+  } catch { return 'v1'; }
 }
 
-/** In a v1 option, a page that is not in that option opens the ELT Summary. */
+/** In v1, a page that is not in v1 opens the ELT Summary. */
 function allowed(r: Route, v: Version): Route {
-  const ok = !isV1(v) || V1_SCOPE[v].pages.includes(r.page);
+  const ok = !isV1(v) || V1_PAGES.includes(r.page);
   return ok ? r : { page: 'executive', params: {} };
 }
 

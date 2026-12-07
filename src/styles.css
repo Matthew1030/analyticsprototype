@@ -731,49 +731,31 @@ code, .mono { font-family: var(--mono); font-size: 11px; }
 /* ---------- v1 (prototype version selector) ---------- */
 .proto-ver button.on { font-weight: 700; }
 .elt-kpis.elt-kpis-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.elt-kpis.elt-kpis-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .elt-kpi-static { cursor: default; }
 .elt-kpi-static:hover { border-left-color: var(--line); border-right-color: var(--line); border-bottom-color: var(--line); box-shadow: none; }
-.elt-kpi-go { font-size: 11px; font-weight: 600; color: var(--accent); white-space: nowrap; }
 .elt-row-on td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
-/* Denials v1: one screen. Reason runs down the left; payor group and hospital sit over the decomposition. */
-.dv1-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "reason payor hosp" "reason decomp decomp"; gap: 10px; margin-top: 10px; }
-.dv1-reason { grid-area: reason; } .dv1-payor { grid-area: payor; } .dv1-hosp { grid-area: hosp; } .dv1-decomp { grid-area: decomp; min-width: 0; }
-.dv1-grid > div > .visual { height: 100%; }
-.dv1-decomp .decomp-list { max-height: 168px; overflow-y: auto; }
-@media (max-width: 1100px) {
-  .dv1-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "reason" "payor" "hosp" "decomp"; }
-}
-
-/* ---------- v1 (B): one screen per view. Hero KPIs, small modules, then compact charts. ---------- */
+/* ---------- v1: one screen per view. Hero KPIs, small modules, then compact charts. ---------- */
 .canvas-head-compact h1 { margin-bottom: 0; }
-/* ELT Summary in v1 (B): KPI cards tinted by status; Performance vs. Target in tabs. */
-.app-v1b .elt-kpi.st-ok { background: var(--ok-bg); }
-.app-v1b .elt-kpi.st-watch { background: var(--watch-bg); }
-.app-v1b .elt-kpi.st-off { background: var(--off-bg); }
-.app-v1b .tabbox-panel .elt-table { border: none; }
-.app-v1b .tabbox-panel { padding: 0; background: var(--surface); }
-/* v1 (B) ELT Summary fits one screen: tighter spacing. */
-.app-v1b.app-elt .canvas { padding: 12px 24px 10px; }
-.app-v1b .elt { gap: 12px; }
-.app-v1b .elt-head { padding-bottom: 8px; }
-.app-v1b .elt-kpis { gap: 8px; }
-.app-v1b .elt-kpi { gap: 3px; padding: 7px 12px; }
-.app-v1b .elt-kpi-grid { padding-top: 4px; }
-.app-v1b .elt-table td { padding: 4px 8px; }
-.app-v1b .elt-table tr.elt-group td { padding: 3px 10px; }
-.app-v1b .elt-multi .elt-note.muted { display: none; }
+/* ELT Summary in v1: KPI cards tinted by status; Performance vs. Target in tabs. */
+.app-v1 .elt-kpi.st-ok { background: var(--ok-bg); }
+.app-v1 .elt-kpi.st-watch { background: var(--watch-bg); }
+.app-v1 .elt-kpi.st-off { background: var(--off-bg); }
+.app-v1 .tabbox-panel .elt-table { border: none; }
+.app-v1 .tabbox-panel { padding: 0; background: var(--surface); }
+/* v1 ELT Summary fits one screen: tighter spacing. */
+.app-v1.app-elt .canvas { padding: 12px 24px 10px; }
+.app-v1 .elt { gap: 12px; }
+.app-v1 .elt-head { padding-bottom: 8px; }
+.app-v1 .elt-kpis { gap: 8px; }
+.app-v1 .elt-kpi { gap: 3px; padding: 7px 12px; }
+.app-v1 .elt-kpi-grid { padding-top: 4px; }
+.app-v1 .elt-table td { padding: 4px 8px; }
+.app-v1 .elt-table tr.elt-group td { padding: 3px 10px; }
+.app-v1 .elt-multi .elt-note.muted { display: none; }
 
-/* v1 (B) ELT Summary: Daily / Weekly / Monthly tabs, one period filter over the KPI cards and Performance vs. Target. Cards do not drill through. */
-.app-v1b #elt-cadence-panel { padding: 8px; background: var(--surface-3); }
+/* v1 ELT Summary: Daily / Weekly / Monthly tabs, one period filter over the KPI cards and Performance vs. Target. Cards do not drill through. */
+.app-v1 #elt-cadence-panel { padding: 8px; background: var(--surface-3); }
 .elt-kpi.elt-kpi-static { cursor: default; }
 .elt-kpi.elt-kpi-static:hover { border-color: var(--line); box-shadow: none; }
 .elt-asof { display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 3px; background: var(--surface-3); color: var(--muted); font-size: 10.5px; font-weight: 500; white-space: nowrap; }
-.elt-kpi-value .elt-kpi-sec { display: block; font-size: 11.5px; font-weight: 500; letter-spacing: 0; color: var(--ink-2); margin-top: 2px; }
-.elt-kpi-value .elt-kpi-sec b { font-weight: 700; color: var(--ink); }
-.elt-split-tbl { width: 100%; border-collapse: collapse; font-size: 12px; border-top: 1px solid #eef0f3; }
-.elt-split-tbl th { font-size: 10.5px; font-weight: 500; color: var(--muted); text-align: right; padding: 3px 4px 1px; }
-.elt-split-tbl td { text-align: right; padding: 2px 4px; white-space: nowrap; }
-.elt-split-tbl .al-left { text-align: left; }
-.elt-split-tbl .al-center { text-align: center; }
-.elt-kpi.elt-kpi-placeholder { border-style: dashed; border-top: 1px dashed var(--line-2); background: var(--surface-2); align-content: center; justify-items: start; }
-.elt-kpi-placeholder .elt-kpi-value { font-size: 15px; font-weight: 500; }

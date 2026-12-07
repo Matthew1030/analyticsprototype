@@ -10,19 +10,16 @@
 // in Performance vs. Target). Metric names are the catalog names (Metric Dictionary): the full name
 // in tables, the approved short name in compact places.
 //
-// v1 (src/config/v1.ts): six KPI cards in two rows, no Performance Trends, the option's metrics in
-// Performance vs. Target grouped by stage. A row click puts the metric on the Selected Metric
-// Trends chart. Only the KPI cards in the option's drill list open an analytics page.
-//
-// v1 (B): the ELT Summary is the only dashboard. The Daily, Weekly and Monthly tabs are one global
-// filter over the page: the tab sets the period type, the six headline KPI cards for that period,
-// and the metrics in Performance vs. Target (only the metrics available at that period, see
-// V1B_FREQUENCY; the others are hidden, with no blank rows). The trend follows the period type. A
-// KPI card metric that is calculated only by week or by month (DNFB, A/R) shows its latest
-// snapshot, labeled "As of <date>". The KPI cards do not drill through.
+// v1 (src/config/v1.ts): the ELT Summary is the only dashboard. No Performance Trends. The Daily,
+// Weekly and Monthly tabs are one global filter over the page: the tab sets the period type, the
+// headline KPI cards for that period, and the metrics in Performance vs. Target (only the metrics
+// available at that period, see V1_FREQUENCY; the others are hidden, with no blank rows). The trend
+// follows the period type. A KPI card metric that is calculated only by week or by month (DNFB,
+// A/R) shows its latest snapshot, labeled "As of <date>". The KPI cards do not drill through. A
+// row click puts the metric on the Selected Metric Trends chart.
 
 import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { availableAt, CADENCES, DNFB_SPLIT, isV1, kpiMetrics, V1_SCOPE, type Cadence, type KpiSpec, type V1Version } from '../config/v1';
+import { availableAt, CADENCES, isV1, V1_ELT_CADENCES, V1_ELT_GROUPS, V1_ELT_TABS, type Cadence } from '../config/v1';
 import { shortDayLabel } from '../data/dates';
 import { FIELD_LABEL, type SelField } from '../engine/engine';
 import { FRAMEWORK, FRAMEWORK_BY_ID } from '../engine/framework';
@@ -31,7 +28,6 @@ import { grainColumns, grainOf, latestSnapshotPeriod, longDayLabel, monthPeriod,
 import { changeOf, statusOf, type Status } from '../engine/status';
 import { fmt, fmtDelta } from '../format';
 import { metricValue } from '../services/analytics';
-import { worklist } from '../services/worklists';
 import type { MetricValue } from '../services/contracts';
 import { scopeText, useApp, type PageId } from '../state/AppState';
 import { Chart } from '../ui/Chart';
@@ -39,7 +35,6 @@ import { eltTrendOption, multiTrendOption, SERIES, type TrendLine } from '../ui/
 import { fmtMetric, GapLegend, GapMark, InfoIcon, metricLabel, PeriodInput, Sparkline, StatusMark } from '../ui/common';
 import { gapStar } from '../config/datasetGaps';
 import { Icon } from '../ui/icons';
-import { PAGE_BY_ID } from '../ui/Shell';
 import { TabBox, useGroupStatus, useTab, type TabDef } from '../ui/TabBox';
 import { downloadCsv } from '../ui/Visual';
 
@@ -49,11 +44,10 @@ const ELT_TRENDS = ['gross_ar_days', 'cash_pct_npsr', 'denial_dollar_rate'];
 /** A table group: name and metrics, each with the client's benchmark where the framework has one. */
 interface Group { name: string; metrics: { id: string; benchmark?: string }[] }
 const FULL_GROUPS: Group[] = FRAMEWORK;
-const toGroups = (v: V1Version): Group[] => V1_SCOPE[v].eltGroups.map((g) => ({ name: g.name, metrics: g.metrics.map((id) => ({ id, benchmark: FRAMEWORK_BY_ID[id]?.benchmark })) }));
-const V1_GROUPS: Record<V1Version, Group[]> = { v1: toGroups('v1'), v1b: toGroups('v1b') };
-const ALL_IDS = [...new Set([...FULL_GROUPS, ...V1_GROUPS.v1, ...V1_GROUPS.v1b].flatMap((g) => g.metrics.map((m) => m.id)))];
+const V1_GROUPS: Group[] = V1_ELT_GROUPS.map((g) => ({ name: g.name, metrics: g.metrics.map((id) => ({ id, benchmark: FRAMEWORK_BY_ID[id]?.benchmark })) }));
+const ALL_IDS = [...new Set([...FULL_GROUPS, ...V1_GROUPS].flatMap((g) => g.metrics.map((m) => m.id)))];
 /** Metric on the selected-metric trend when the page opens. */
-const DEFAULT_CHOSEN = { v1: ['denial_dollar_rate'], v1b: ['denial_dollar_rate'], full: ['gross_ar_days'] };
+const DEFAULT_CHOSEN = { v1: ['denial_dollar_rate'], full: ['gross_ar_days'] };
 /** Units that can share the selected-metric trend (left axis, right axis). */
 const MAX_UNITS = 2;
 
@@ -66,7 +60,7 @@ const DRILL: Record<string, PageId> = {
 /** A change smaller than this (per unit) is shown as flat. */
 const FLAT = { days: 0.3, pct: 0.0005, usd: 0, count: 0, ratio: 0.01, sec: 1 } as const;
 
-/** asOf: the snapshot period shown when the metric is not calculated for the selected period (v1 (B)). */
+/** asOf: the snapshot period shown when the metric is not calculated for the selected period (v1). */
 interface Row { id: string; v: MetricValue; d3: number | null; asOf?: Period }
 
 /** Code and full catalog name (tables). */
@@ -85,33 +79,31 @@ function row(id: string, v: MetricValue): Row {
 /** Metrics checked for the selected-metric trend, each with its fixed series color. */
 interface Chosen { ids: string[]; color: Record<string, string> }
 
-/** v1 (B) reporting period: the tab for the period type (a period type with no tab opens Monthly). */
+/** v1 reporting period: the tab for the period type (a period type with no tab opens Monthly). */
 const cadenceOf = (k: PeriodKind): Cadence => ((CADENCES as string[]).includes(k) ? k as Cadence : 'month');
 
 export function EltSummary() {
   const { engine, period, compare, sel, go, ds, version, toast, setPeriodKind } = useApp();
   const v1 = isV1(version);
-  const cadence = version === 'v1b' ? cadenceOf(period.kind) : undefined;
-  // v1 (B): a period type with no tab (quarter, year to date, rolling 12 months) opens the Monthly tab.
+  const cadence = v1 ? cadenceOf(period.kind) : undefined;
+  // v1: a period type with no tab (quarter, year to date, rolling 12 months) opens the Monthly tab.
   useEffect(() => { if (cadence && cadence !== period.kind) setPeriodKind(cadence); }, [cadence, period.kind, setPeriodKind]);
-  // v1 (B): only the metrics available at the reporting period. A group with none is left out.
+  // v1: only the metrics available at the reporting period. A group with none is left out.
   const groups = useMemo(() => {
-    const all = isV1(version) ? V1_GROUPS[version] : FULL_GROUPS;
+    const all = isV1(version) ? V1_GROUPS : FULL_GROUPS;
     if (!cadence) return all;
     return all.map((g) => ({ ...g, metrics: g.metrics.filter((m) => availableAt(m.id, cadence)) })).filter((g) => g.metrics.length > 0);
   }, [version, cadence]);
-  const kpis = isV1(version) ? V1_SCOPE[version].eltKpis : ELT_KPIS;
-  const v1Drill = isV1(version) ? V1_SCOPE[version].drill : {};
-  // v1 (B): Performance vs. Target in tabs, so that the page fits one screen.
+  // v1: Performance vs. Target in tabs, so that the page fits one screen.
   // A tab with no metric at the reporting period is left out.
-  const tabDefs = useMemo(() => (isV1(version) ? V1_SCOPE[version].eltTabs?.filter((t) => groups.some((g) => t.groups.includes(g.name))) : undefined), [version, groups]);
+  const tabDefs = useMemo(() => (isV1(version) ? V1_ELT_TABS.filter((t) => groups.some((g) => t.groups.includes(g.name))) : undefined), [version, groups]);
   const tabGroups = useMemo(() => (tabDefs ?? []).map((t) => groups.filter((g) => t.groups.includes(g.name)).flatMap((g) => g.metrics.map((m) => m.id))), [tabDefs, groups]);
   const tabStatus = useGroupStatus(tabGroups);
   const tabs: TabDef[] = (tabDefs ?? [{ id: 'all', label: '', groups: [] }]).map((t, i) => ({ id: t.id, label: t.label, status: tabDefs ? tabStatus[i] : undefined }));
   const [tab, openTab] = useTab(tabs);
   const shown = tabDefs ? groups.filter((g) => tabDefs.find((t) => t.id === tab)!.groups.includes(g.name)) : groups;
   const rows = useMemo(() => Object.fromEntries(ALL_IDS.map((id) => {
-    const asOf = version === 'v1b' ? snapshotFor(id, period) : undefined;
+    const asOf = isV1(version) ? snapshotFor(id, period) : undefined;
     return [id, { ...row(id, metricValue(engine, id, asOf ?? period, compare, sel, 13)), asOf }];
   })) as Record<string, Row>, [engine, period, compare, sel, version]);
   const open = (id: string) => (DRILL[id] ? go(DRILL[id], {}, { drill: true }) : go('metric', { id }, { drill: true }));
@@ -124,7 +116,7 @@ export function EltSummary() {
     [engine, cols, sel]);
 
   const [chosen, setChosen] = useState<Chosen>(() => ({ ids: DEFAULT_CHOSEN[version], color: Object.fromEntries(DEFAULT_CHOSEN[version].map((id, i) => [id, SERIES[i]])) }));
-  // v1 (B): a metric hidden at the new reporting period comes off the trend chart.
+  // v1: a metric hidden at the new reporting period comes off the trend chart.
   useEffect(() => {
     if (!cadence) return;
     setChosen((c) => {
@@ -138,11 +130,10 @@ export function EltSummary() {
 
   const body = (
     <>
-      {version === 'v1b' ? <CadenceKpis /> : (
+      {v1 ? <CadenceKpis /> : (
         <Sec id="elt-kpi" title="Key Performance Indicators" meta={period.label}>
-          <div className={`elt-kpis ${v1 ? 'elt-kpis-3' : ''}`}>
-            {kpis.map((id) => <KpiCard key={id} r={rows[id]} onOpen={!v1 ? () => open(id) : v1Drill[id] ? () => go(v1Drill[id], {}, { drill: true }) : undefined}
-              hint={v1Drill[id] ? `Open ${PAGE_BY_ID[v1Drill[id]].label} ›` : undefined} />)}
+          <div className="elt-kpis">
+            {ELT_KPIS.map((id) => <KpiCard key={id} r={rows[id]} onOpen={() => open(id)} />)}
           </div>
         </Sec>
       )}
@@ -178,7 +169,7 @@ export function EltSummary() {
         </Sec>
         <Sec id="elt-selected" title="Selected Metric Trends" meta={`${TIME_GRAIN_LABEL[grain]} · ${spanText(cols)}`}
           actions={<GrainSelect grain={grain} setGrain={setGrain} />}>
-          <SelectedTrend chosen={chosen} cols={cols} grid={grid} grain={grain} height={version === 'v1b' ? 236 : 300} />
+          <SelectedTrend chosen={chosen} cols={cols} grid={grid} grain={grain} height={v1 ? 236 : 300} />
         </Sec>
       </div>
     </>
@@ -246,7 +237,7 @@ function EltSlicers() {
           <button type="button" className="icon-btn xs" aria-label="Clear additional filters" onClick={() => other.forEach(clearField)}><Icon name="close" size={9} /></button>
         </span>
       )}
-      {version !== 'v1b' && (
+      {!isV1(version) && (
         <label className="elt-slicer"><span>Period type</span>
           <select value={period.kind} onChange={(e) => setPeriodKind(e.target.value as PeriodKind)}>
             {(Object.keys(PERIOD_KIND_LABEL) as PeriodKind[]).map((k) => <option key={k} value={k}>{PERIOD_KIND_LABEL[k]}</option>)}
@@ -323,13 +314,13 @@ function Cell({ id, r }: { id: string; r: { value: number | null; noData?: strin
 // ---------------------------------------------------------------- KPI cards
 
 /** KPI card. With onOpen it opens the metric's analytics page; without it, it is display only. */
-function KpiCard({ r, onOpen, hint }: { r: Row; onOpen?: () => void; hint?: string }) {
+function KpiCard({ r, onOpen }: { r: Row; onOpen?: () => void }) {
   const m = METRIC_BY_ID[r.id];
   const v = r.v;
   const click = onOpen ? { role: 'button', tabIndex: 0, onClick: onOpen, onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter') onOpen(); }, title: `Analyze ${m.name}` } : {};
   return (
     <div className={`elt-kpi st-${tone(v.status)} ${onOpen ? 'elt-kpi-link' : 'elt-kpi-static'}`} {...click}>
-      <div className="elt-kpi-name"><span>{shortLabel(r.id)}</span><span>{hint && <span className="elt-kpi-go">{hint}</span>}<span onClick={(e) => e.stopPropagation()}><InfoIcon metricId={r.id} /></span></span></div>
+      <div className="elt-kpi-name"><span>{shortLabel(r.id)}</span><span><span onClick={(e) => e.stopPropagation()}><InfoIcon metricId={r.id} /></span></span></div>
       <div className="elt-kpi-mid">
         <span className="elt-kpi-value"><Cell id={r.id} r={{ value: v.value, noData: v.no_data_reason }} /></span>
         <Sparkline values={v.trend.slice(-12).map((t) => t.value)} target={v.target} width={88} height={30} />
@@ -343,7 +334,7 @@ function KpiCard({ r, onOpen, hint }: { r: Row; onOpen?: () => void; hint?: stri
   );
 }
 
-// ---------------------------------------------------------------- v1 (B): cadence tabs and KPI cards
+// ---------------------------------------------------------------- v1: cadence tabs and KPI cards
 
 /**
  * The snapshot period for a metric that is not calculated for the selected period (A/R by month,
@@ -358,7 +349,7 @@ function snapshotFor(id: string, p: Period): Period | undefined {
 /** Number of points on a KPI card sparkline, by period type. */
 const SPARK_POINTS: Record<Cadence, number> = { day: 14, week: 13, month: 12 };
 
-/** One metric on a v1 (B) KPI card: value and status for the period, change and a short trend. */
+/** One metric on a v1 KPI card: value and status for the period, change and a short trend. */
 interface CardValue {
   id: string; value: number | null; target: number | null; status: Status; noData?: string;
   change: number | null; changeLabel: string; spark: (number | null)[]; asOf?: Period;
@@ -390,10 +381,8 @@ function cardValue(id: string, p: Period, engine: ReturnType<typeof useApp>['eng
  * both the KPI cards and Performance vs. Target, so that one choice visibly sets both.
  */
 function CadenceTabs({ cadence, children }: { cadence: Cadence; children: ReactNode }) {
-  const { setPeriodKind, version } = useApp();
-  const cadences = isV1(version) ? V1_SCOPE[version].cadences : undefined;
-  if (!cadences) return <>{children}</>;
-  const tabs: TabDef[] = CADENCES.map((c) => ({ id: c, label: cadences[c].label }));
+  const { setPeriodKind } = useApp();
+  const tabs: TabDef[] = CADENCES.map((c) => ({ id: c, label: V1_ELT_CADENCES[c].label }));
   return (
     <div className="elt-cadence">
       <TabBox id="elt-cadence" tabs={tabs} current={cadence} onOpen={(id) => setPeriodKind(id as Cadence)} label="Reporting period">
@@ -403,31 +392,20 @@ function CadenceTabs({ cadence, children }: { cadence: Cadence; children: ReactN
   );
 }
 
-/** The six headline KPI cards for the reporting period (v1 (B)). */
+/** The headline KPI cards for the reporting period (v1): three to a row, four when the tab has more than six. */
 function CadenceKpis() {
-  const { engine, period, sel, version } = useApp();
-  const cadences = isV1(version) ? V1_SCOPE[version].cadences : undefined;
+  const { engine, period, sel } = useApp();
   const cadence = cadenceOf(period.kind);
-  const values = useMemo(() => {
-    const ids = [...new Set((cadences?.[cadence].kpis ?? []).flatMap(kpiMetrics))];
-    return Object.fromEntries(ids.map((id) => [id, cardValue(id, period, engine, sel)])) as Record<string, CardValue>;
-  }, [cadences, cadence, period, engine, sel]);
-  if (!cadences) return null;
+  const { label, kpis } = V1_ELT_CADENCES[cadence];
+  const values = useMemo(() => Object.fromEntries(kpis.map((id) => [id, cardValue(id, period, engine, sel)])) as Record<string, CardValue>,
+    [kpis, period, engine, sel]);
   return (
-    <Sec id="elt-kpi" title="Key Performance Indicators" meta={`${cadences[cadence].label} · ${period.label}`}>
-      <div className="elt-kpis elt-kpis-3">
-        {cadences[cadence].kpis.map((k, i) => <SpecCard key={`${cadence}-${i}`} k={k} values={values} />)}
+    <Sec id="elt-kpi" title="Key Performance Indicators" meta={`${label} · ${period.label}`}>
+      <div className={`elt-kpis ${kpis.length > 6 ? 'elt-kpis-4' : 'elt-kpis-3'}`}>
+        {kpis.map((id) => <MetricCard key={`${cadence}-${id}`} c={values[id]} />)}
       </div>
     </Sec>
   );
-}
-
-function SpecCard({ k, values }: { k: KpiSpec; values: Record<string, CardValue> }) {
-  if (typeof k === 'string') return <MetricCard c={values[k]} />;
-  if (k.kind === 'pair') return <MetricCard c={values[k.id]} secondary={values[k.secondary]} />;
-  if (k.kind === 'dnfb-split') return <DnfbSplitCard values={values} />;
-  if (k.kind === 'denial-worklist') return <DenialWorklistCard />;
-  return <PlaceholderCard />;
 }
 
 const AsOf = ({ p }: { p?: Period }) => (p ? <span className="elt-asof" title={`Calculated by ${p.kind}: latest snapshot`}>As of {longDayLabel(p.endDay)}</span> : null);
@@ -445,19 +423,17 @@ function ChangeCell({ c }: { c: CardValue }) {
   );
 }
 
-/** KPI card for one metric, with an optional second metric under the value (e.g. A/R $ under A/R days). */
-function MetricCard({ c, secondary }: { c: CardValue; secondary?: CardValue }) {
+/** KPI card for one metric: value, sparkline, target, variance and change. */
+function MetricCard({ c }: { c: CardValue }) {
   const m = METRIC_BY_ID[c.id];
   return (
     <div className={`elt-kpi elt-kpi-static st-${tone(c.status)}`}>
       <div className="elt-kpi-name">
-        <span>{shortLabel(c.id)}{secondary && <> / {metricLabel(secondary.id)}</>}</span>
+        <span>{shortLabel(c.id)}</span>
         <span><AsOf p={c.asOf} /><InfoIcon metricId={c.id} /></span>
       </div>
       <div className="elt-kpi-mid">
-        <span className="elt-kpi-value"><Cell id={c.id} r={{ value: c.value, noData: c.noData }} />
-          {secondary && <span className="elt-kpi-sec">{metricLabel(secondary.id)} <b><Cell id={secondary.id} r={{ value: secondary.value, noData: secondary.noData }} /></b></span>}
-        </span>
+        <span className="elt-kpi-value"><Cell id={c.id} r={{ value: c.value, noData: c.noData }} /></span>
         <Sparkline values={c.spark} target={c.target} width={88} height={30} />
       </div>
       <dl className="elt-kpi-grid">
@@ -466,74 +442,6 @@ function MetricCard({ c, secondary }: { c: CardValue; secondary?: CardValue }) {
           : <span className={`elt-var v-${tone(c.status)}`}>{fmtDelta(c.value - c.target, m.unit, m.digits)}</span>}</dd></div>
         <div><dt>{c.changeLabel}</dt><dd><ChangeCell c={c} /></dd></div>
       </dl>
-    </div>
-  );
-}
-
-/** DNFB in the EHR (not final billed) and in the scrubber (billed, not submitted): $ and days. */
-function DnfbSplitCard({ values }: { values: Record<string, CardValue> }) {
-  const parts = DNFB_SPLIT.map((x) => ({ ...x, d: values[x.dollars], t: values[x.days] }));
-  const total = parts.every((x) => x.d.value !== null) ? parts.reduce((a, x) => a + (x.d.value ?? 0), 0) : null;
-  const worst = parts.map((x) => x.t.status).find((st) => st === 'Off target') ?? parts.map((x) => x.t.status).find((st) => st === 'Watch') ?? parts[0].t.status;
-  return (
-    <div className={`elt-kpi elt-kpi-static st-${tone(worst)}`}>
-      <div className="elt-kpi-name">
-        <span><span className="elt-code">BL-07</span>DNFB ($ and days)</span>
-        <span><AsOf p={parts[0].d.asOf} /><InfoIcon metricId="dnfb_dollars" /></span>
-      </div>
-      <div className="elt-kpi-mid">
-        <span className="elt-kpi-value">{total === null ? <span className="muted">–</span> : fmtMetric('dnfb_dollars', total)}<span className="elt-kpi-sec">Total, EHR and scrubber</span></span>
-      </div>
-      <table className="elt-split-tbl">
-        <thead><tr><th className="al-left">Stage</th><th>$</th><th>Days</th><th>Target</th><th className="al-center">Status</th></tr></thead>
-        <tbody>
-          {parts.map((x) => (
-            <tr key={x.label} title={`${METRIC_BY_ID[x.dollars].name}; ${METRIC_BY_ID[x.days].name}`}>
-              <td className="al-left">{x.label}</td>
-              <td><Cell id={x.dollars} r={{ value: x.d.value, noData: x.d.noData }} /></td>
-              <td><b><Cell id={x.days} r={{ value: x.t.value, noData: x.t.noData }} /></b></td>
-              <td className="muted"><Target id={x.days} target={x.t.target} /></td>
-              <td className="al-center"><StatusMark status={x.t.status} compact /></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-/** Open items in the denials worklist on the period's last day: denied $ and count. No target. */
-function DenialWorklistCard() {
-  const { engine, period, sel, ds } = useApp();
-  const day = Math.min(period.endDay, ds.meta.asOfDay);
-  const { amount, count } = useMemo(() => {
-    const items = worklist(engine, { kind: 'denials', day }, sel);
-    return { amount: items.reduce((a, x) => a + x.amount, 0), count: items.length };
-  }, [engine, day, sel]);
-  return (
-    <div className="elt-kpi elt-kpi-static st-none">
-      <div className="elt-kpi-name">
-        <span>Denial worklist</span>
-        <span><span className="elt-asof">As of {longDayLabel(day)}</span></span>
-      </div>
-      <div className="elt-kpi-mid">
-        <span className="elt-kpi-value">{fmt(amount, 'usd')}<span className="elt-kpi-sec">Open denied claims <b>{fmt(count, 'count')}</b></span></span>
-      </div>
-      <dl className="elt-kpi-grid">
-        <div><dt>Open denied $</dt><dd>{fmt(amount, 'usd')}</dd></div>
-        <div><dt>Open items</dt><dd>{fmt(count, 'count')}</dd></div>
-        <div><dt>Target</dt><dd><span className="muted">No target set</span></dd></div>
-      </dl>
-    </div>
-  );
-}
-
-/** A card kept for a daily KPI that is not chosen yet. */
-function PlaceholderCard() {
-  return (
-    <div className="elt-kpi elt-kpi-static elt-kpi-placeholder" aria-label="Placeholder: metric to be confirmed">
-      <div className="elt-kpi-name"><span>Placeholder</span></div>
-      <div className="elt-kpi-mid"><span className="elt-kpi-value muted">Metric to be confirmed</span></div>
     </div>
   );
 }

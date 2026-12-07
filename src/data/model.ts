@@ -50,7 +50,7 @@ export type Fact<K extends string> = { n: number } & Record<K, Float64Array>;
 /** Account (encounter) fact after expansion. Dates are day numbers; -1 = not happened by the as-of date. */
 export type AccCol =
   | 'id' | 'fac' | 'payer' | 'fc' | 'svc' | 'pt' | 'dd' | 'gross' | 'net'
-  | 'chgLag' | 'lateAmt' | 'missAmt' | 'codeD' | 'codeL' | 'qry' | 'hold'
+  | 'chgLag' | 'lateAmt' | 'lateD' | 'missAmt' | 'codeD' | 'codeL' | 'qry' | 'hold'
   | 'fbd' | 'sbd' | 'sbL' | 'edit' | 'clean' | 'regErr'
   | 'rc' | 'cat' | 'recov' | 'denD' | 'denAmt' | 'denNet' | 'apl' | 'aplOvt' | 'ovt'
   | 'payD' | 'payAmt' | 'payExp' | 'pos' | 'woD' | 'woAmt' | 'bdD' | 'bdAmt' | 'chD' | 'chAmt'
@@ -109,7 +109,7 @@ function toFact<K extends string>(raw: Record<string, number[]>): Fact<K> {
 function expandAccounts(raw: Record<string, number[]>, dims: Dims): Fact<AccCol> {
   const n = raw.fac.length;
   const cols: AccCol[] = [
-    'id', 'fac', 'payer', 'fc', 'svc', 'pt', 'dd', 'gross', 'net', 'chgLag', 'lateAmt', 'missAmt', 'codeD', 'codeL',
+    'id', 'fac', 'payer', 'fc', 'svc', 'pt', 'dd', 'gross', 'net', 'chgLag', 'lateAmt', 'lateD', 'missAmt', 'codeD', 'codeL',
     'qry', 'hold', 'fbd', 'sbd', 'sbL', 'edit', 'clean', 'regErr', 'rc', 'cat', 'recov', 'denD', 'denAmt', 'denNet',
     'apl', 'aplOvt', 'ovt', 'payD', 'payAmt', 'payExp', 'pos', 'woD', 'woAmt', 'bdD', 'bdAmt', 'chD', 'chAmt', 'closeD', 'pend',
     'estLiab', 'estCnt', 'estOk', 'posEst', 'estResid', 'fpy', 'adjud', 'retD', 'retAmt', 'aplLvl',
@@ -126,6 +126,8 @@ function expandAccounts(raw: Record<string, number[]>, dims: Dims): Fact<AccCol>
     o.fac[i] = raw.fac[i]; o.payer[i] = payer; o.fc[i] = fc; o.svc[i] = raw.svc[i]; o.pt[i] = ptIndex(raw.svc[i]);
     o.dd[i] = dd; o.gross[i] = raw.gross[i]; o.net[i] = raw.net[i];
     o.chgLag[i] = raw.chgLag[i]; o.lateAmt[i] = raw.lateAmt[i]; o.missAmt[i] = raw.missAmt[i];
+    // Late charges post on the day of the last charge (discharge + charge lag); late = 4+ days after discharge.
+    o.lateD[i] = raw.lateAmt[i] > 0 && raw.chgLag[i] >= 4 ? dd + raw.chgLag[i] : -1;
     o.codeL[i] = raw.codeL[i]; o.codeD[i] = at(dd, raw.codeL[i]); o.qry[i] = raw.qry[i]; o.hold[i] = raw.hold[i];
     const fbd = at(dd, raw.fbL[i]);
     const sbd = at(fbd, raw.sbL[i]);

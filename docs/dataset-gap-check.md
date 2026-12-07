@@ -118,7 +118,7 @@ Metrics PA-38 to PA-63, BL-14 to BL-21, AR-09, FN-13 to FN-15 and CA-12 are work
 | CA-01 | Cash collections | Yes |  | Cash Posted $ |
 | CA-02 | Cash goal | Yes |  | Cash goal % (setting) × NPSR with 2 Month Lag |
 | CA-03 | Cash as % of net revenue | Yes |  | Cash Posted % NPSR (2 month lag) |
-| CA-04 | Net collection rate | No * | v3+ |  |
+| CA-04 | Net collection rate (matched cohort payments / (gross charges − contractual), lagged 180 days) | No * | v3+ |  |
 | CA-05 | Payment variance | No * | v3+ |  |
 | CA-06 | Payment variance % | No * | v3+ |  |
 | CA-07 | Patient cash (self-pay) | Yes |  | Cash Posted Self Pay |
@@ -128,7 +128,7 @@ Metrics PA-38 to PA-63, BL-14 to BL-21, AR-09, FN-13 to FN-15 and CA-12 are work
 | CA-11 | Life-to-date yield by service month | No * | v3+ |  |
 | CA-12 | Cash posted % < 90 days from discharge | Yes |  | Cash Posted % < 90 Days |
 | CC-01 | Charge lag | No * | v3+ |  |
-| CC-02 | Late charges | No * | v3+ |  |
+| CC-02 | Late charges (posted 4+ days after discharge, % of gross revenue) | No * | v3+ |  |
 | CC-03 | Missing charges recovered | No * | v3+ |  |
 | CC-04 | Late charges ($) | No * | v3+ |  |
 | CC-05 | Missed charge rate | No * | v3+ |  |
