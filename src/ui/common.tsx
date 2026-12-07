@@ -11,12 +11,16 @@ import { GAP_NOTE, notInDataset } from '../config/datasetGaps';
 
 /** Asterisk on a data point that is not in the current dataset. */
 export function GapMark({ id, show }: { id?: string | null; show?: boolean }) {
-  if (!(show ?? notInDataset(id))) return null;
+  // v1 shows no asterisks and no legend (the full concept marks every data point not in the dataset).
+  const { version } = useApp();
+  if (version !== 'full' || !(show ?? notInDataset(id))) return null;
   return <span className="gap-mark" title={GAP_NOTE} aria-label="Not in the current dataset">*</span>;
 }
 
 /** Legend for the asterisk, shown under each page title. */
 export function GapLegend() {
+  const { version } = useApp();
+  if (version !== 'full') return null;
   return <p className="gap-legend"><span className="gap-mark" aria-hidden="true">*</span> {GAP_NOTE}</p>;
 }
 
