@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { fetchDataset, type Dataset } from './data/model';
+import { AnalyticsStages } from './pages/AnalyticsStages';
 import { AccountDetail } from './pages/AccountDetail';
 import { ArAnalytics } from './pages/ArAnalytics';
 import { BillingDnfb } from './pages/BillingDnfb';
@@ -88,6 +89,7 @@ function Workspace() {
 function Page() {
   const { route } = useApp();
   switch (route.page) {
+    case 'analytics': return <AnalyticsStages />;
     case 'cycle': return <RevenueCycle />;
     case 'ar': return <ArAnalytics />;
     case 'denials': return <Denials />;

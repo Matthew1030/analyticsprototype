@@ -30,6 +30,7 @@ export interface PageMeta { id: PageId; label: string; title: string; question: 
 
 export const PAGES: PageMeta[] = [
   { id: 'executive', section: 'elt', label: 'ELT Summary', title: 'ELT Summary', question: 'How are we doing?', nav: true },
+  { id: 'analytics', section: 'analytics', label: 'Front, Middle, Back', title: 'Analytics: Front, Middle and Back', question: 'What is happening at each stage of the revenue cycle?' },
   { id: 'cycle', section: 'analytics', label: 'Revenue Cycle Overview', title: 'Revenue Cycle Overview', question: 'How is each part of the revenue cycle performing against target, and which stage is causing the problem?', nav: true },
   { id: 'access', section: 'analytics', label: 'Patient Access', title: 'Patient Access (Front End)', question: 'Are we getting registration, eligibility and authorization right before service?', nav: true },
   { id: 'midcycle', section: 'analytics', label: 'Mid-Cycle', title: 'Mid-Cycle: Charge Capture, Coding and CDI', question: 'Are charges, coding and documentation complete and on time?', nav: true },
@@ -55,7 +56,9 @@ export function sectionOf(page: PageId): Section {
 }
 
 /** First page of a dashboard. */
-export function sectionHome(section: Section): PageId {
+export function sectionHome(section: Section, v?: Version): PageId {
+  // v1 Analytics opens on its own page (Front, Middle, Back tabs).
+  if (v && isV1(v) && section === 'analytics') return 'analytics';
   return SECTIONS.find((x) => x.id === section)!.home;
 }
 
@@ -101,7 +104,7 @@ export function PrototypeBar() {
 }
 
 const VERSIONS: { v: Version; note: string }[] = [
-  { v: 'v1', note: 'v1 (simple, lovable, complete): the ELT Summary only, with Daily, Weekly and Monthly tabs. No analytics views' },
+  { v: 'v1', note: 'v1 (simple, lovable, complete): the ELT Summary (Daily, Weekly and Monthly tabs) and Analytics (Front, Middle and Back tabs)' },
   { v: 'full', note: 'The full concept: every planned page, including later releases' },
 ];
 
@@ -154,9 +157,9 @@ function SectionNav() {
   const last = useRef<Record<Section, PageId>>({ elt: 'executive', analytics: 'cycle', worklists: 'wl-denials', dictionary: 'dictionary' });
   if (PAGE_BY_ID[route.page]?.nav) last.current[current] = route.page;
   const v1 = isV1(version);
-  // In v1 a dashboard shows only when v1 has its home page (v1 has no Analytics and no Worklists).
-  const sections = v1 ? SECTIONS.filter((x) => V1_PAGES.includes(sectionHome(x.id))) : SECTIONS;
-  const home = (x: (typeof SECTIONS)[number]) => (v1 ? sectionHome(x.id) : current === x.id ? x.home : last.current[x.id]);
+  // In v1 a dashboard shows only when v1 has its home page (v1 has no Worklists).
+  const sections = v1 ? SECTIONS.filter((x) => V1_PAGES.includes(sectionHome(x.id, version))) : SECTIONS;
+  const home = (x: (typeof SECTIONS)[number]) => (v1 ? sectionHome(x.id, version) : current === x.id ? x.home : last.current[x.id]);
   return (
     <nav className="sections" aria-labelledby="proto-dash-label">
       {sections.map((x, i) => {
@@ -220,7 +223,8 @@ export function NavTabs() {
   const tabs = PAGES.filter((p) => p.nav && p.section === section && inVersion(p.id, version));
   // The ELT Summary has no sub-pages; its slicers and actions sit in the page header.
   // Prototype-only tools have one page each.
-  if (section === 'elt' || meta.proto) return null;
+  // v1 Analytics has one page, with Front, Middle and Back tabs inside it.
+  if (section === 'elt' || meta.proto || (isV1(version) && section === 'analytics')) return null;
   return (
     <nav className={`tabs no-print tabs-${section}`} aria-label={`${meta.label} pages`}>
       <span className="tabs-lead" title={meta.question}><b>{meta.verb}</b><span className="muted">{meta.question}</span></span>
@@ -420,14 +424,14 @@ function pageNote(f: SelField) {
 // ---------------------------------------------------------------- canvas header
 
 export function Crumbs({ extra }: { extra?: ReactNode }) {
-  const { route, trail, back, go } = useApp();
+  const { route, trail, back, go, version } = useApp();
   const section = SECTIONS.find((x) => x.id === sectionOf(route.page))!;
   return (
     <nav className="crumbs" aria-label="Breadcrumb">
       {trail.length > 0 && (
         <button type="button" className="crumb-back" onClick={back} title="Back to the previous view"><Icon name="back" size={12} /> Back</button>
       )}
-      {trail.length === 0 && <button type="button" className="crumb" onClick={() => go(sectionHome(section.id))}>{section.label}</button>}
+      {trail.length === 0 && <button type="button" className="crumb" onClick={() => go(sectionHome(section.id, version))}>{section.label}</button>}
       {trail.map((r, i) => (
         <span key={i} className="crumb-item">{i > 0 && <span className="crumb-sep">›</span>}<span className="crumb muted-crumb">{routeLabel(r)}</span></span>
       ))}

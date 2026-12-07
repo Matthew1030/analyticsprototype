@@ -118,8 +118,48 @@ export const V1_CARD_ONLY = [...new Set(CADENCES.flatMap((c) => V1_ELT_CADENCES[
 /** Every metric that v1 shows (the Metric Dictionary lists only these in v1). */
 export const V1_METRICS = [...V1_TABLE_METRICS, ...V1_CARD_ONLY];
 
-/** v1 has the ELT Summary only (and the prototype Metric Dictionary). No analytics views. */
-export const V1_PAGES: PageId[] = ['executive', 'dictionary'];
+/**
+ * Analytics tabs: the 20 v1 metrics by stage of the revenue cycle, as on the client KPI inventory.
+ * Front = Patient Access. Middle = charge capture, coding, documentation and unbilled (DNFB).
+ * Back = billing, denials, A/R, cash and enterprise financials. Each group is one trend and one
+ * hospital breakdown with a measure switch.
+ */
+export type Stage = 'front' | 'middle' | 'back';
+export interface AnalyticsGroup { name: string; metrics: string[] }
+export const V1_ANALYTICS: Record<Stage, { label: string; question: string; groups: AnalyticsGroup[] }> = {
+  front: {
+    label: 'Front',
+    question: 'Are we getting registration, clearance and point-of-service collections right before service?',
+    groups: [
+      { name: 'Patient Access', metrics: ['front_end_denial_rate', 'fin_clearance_rate', 'pos_collections', 'pos_pct_sp_cash'] },
+    ],
+  },
+  middle: {
+    label: 'Middle',
+    question: 'Are charges, coding and documentation complete, and how much is waiting to be billed?',
+    groups: [
+      { name: 'Charge capture, coding and documentation', metrics: ['coding_denial_rate', 'documentation_denial_rate', 'late_charge_pct'] },
+      { name: 'Unbilled (DNFB)', metrics: ['dnfb_days', 'dnfb_dollars'] },
+    ],
+  },
+  back: {
+    label: 'Back',
+    question: 'Are claims going out clean, and are we getting paid and collecting what we are owed?',
+    groups: [
+      { name: 'Billing', metrics: ['clean_claim_rate'] },
+      { name: 'Denials', metrics: ['denial_dollar_rate', 'denial_dollars', 'denial_writeoffs', 'denial_wo_pct_npsr'] },
+      { name: 'A/R', metrics: ['gross_ar_days', 'ar_gt90_pct'] },
+      { name: 'Cash and financial', metrics: ['cash', 'cash_pct_gross', 'net_collection_rate', 'gross_charges'] },
+    ],
+  },
+};
+export const STAGES: Stage[] = ['front', 'middle', 'back'];
+
+/** Every metric on the Analytics tabs (each of the 20 v1 metrics sits on exactly one tab). */
+export const V1_ANALYTICS_METRICS = STAGES.flatMap((s) => V1_ANALYTICS[s].groups.flatMap((g) => g.metrics));
+
+/** v1 has the ELT Summary, Analytics (Front, Middle, Back) and the prototype Metric Dictionary. */
+export const V1_PAGES: PageId[] = ['executive', 'analytics', 'dictionary'];
 
 /** Views (by name) that show each v1 metric, for the Metric Dictionary. */
-export const v1Views = (id: string) => (V1_METRICS.includes(id) ? ['ELT Summary'] : []);
+export const v1Views = (id: string) => (V1_METRICS.includes(id) ? ['ELT Summary', 'Analytics'] : []);
