@@ -14,25 +14,48 @@ const TABS: TabDef[] = STAGES.map((s, i) => ({ id: s, label: V1_ANALYTICS[s].lab
 export function AnalyticsStages() {
   const [tab, open] = useTab(TABS);
   const stage = tab as Stage;
-  const { question, groups } = V1_ANALYTICS[stage];
-  const ids = groups.flatMap((g) => g.metrics);
-  // KPI cards: up to four to a row.
-  const rows: string[][] = [];
-  for (let i = 0; i < ids.length; i += 4) rows.push(ids.slice(i, i + 4));
+  const { question, groups, subtabs } = V1_ANALYTICS[stage];
   return (
     <div className="page">
       <CanvasHeader />
       <TabBox id="stage" tabs={TABS} current={tab} onOpen={open} label="Analytics by stage of the revenue cycle">
         <div className="stage-panel">
           <p className="muted small" style={{ margin: 0 }}>{question}</p>
-          <Band type="kpi" />
-          {rows.map((r, i) => <KpiStrip key={i} ids={r} />)}
-          {groups.map((g) => <GroupView key={`${stage}-${g.name}`} group={g} />)}
+          {subtabs ? <SubTabs key={stage} groups={groups} /> : (
+            <>
+              <Band type="kpi" />
+              <Cards ids={groups.flatMap((g) => g.metrics)} />
+              {groups.map((g) => <GroupView key={`${stage}-${g.name}`} group={g} />)}
+            </>
+          )}
         </div>
       </TabBox>
     </div>
   );
 }
+
+/** KPI cards, up to four to a row. */
+function Cards({ ids }: { ids: string[] }) {
+  const rows: string[][] = [];
+  for (let i = 0; i < ids.length; i += 4) rows.push(ids.slice(i, i + 4));
+  return <>{rows.map((r, i) => <KpiStrip key={i} ids={r} />)}</>;
+}
+
+/** The groups of a stage as sub tabs: each shows its KPI cards, trend and hospital breakdown. */
+function SubTabs({ groups }: { groups: AnalyticsGroup[] }) {
+  const tabs: TabDef[] = groups.map((g) => ({ id: slug(g.name), label: g.name }));
+  const [cur, open] = useTab(tabs, 'sub');
+  const g = groups.find((x) => slug(x.name) === cur)!;
+  return (
+    <TabBox id="substage" tabs={tabs} current={cur} onOpen={open} label="Areas of this stage">
+      <div className="stage-panel">
+        <Cards ids={g.metrics} />
+        <GroupView key={g.name} group={g} />
+      </div>
+    </TabBox>
+  );
+}
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 /** One group of related metrics: a metric switch, then its trend and its breakdown by hospital. */
 function GroupView({ group }: { group: AnalyticsGroup }) {
@@ -53,8 +76,8 @@ function GroupView({ group }: { group: AnalyticsGroup }) {
         )}
       </div>
       <div className="row cols-2">
-        <TrendVisual id={id} months={18} title={`${m.name} trend`} />
-        <BreakdownVisual id={id} dim="facility" title={`${m.short ?? m.name} by hospital`} />
+        <TrendVisual id={id} months={18} height={230} title={`${m.name} trend`} />
+        <BreakdownVisual id={id} dim="facility" height={230} title={`${m.short ?? m.name} by hospital`} />
       </div>
     </>
   );
