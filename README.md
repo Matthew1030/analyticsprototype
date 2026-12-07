@@ -57,8 +57,8 @@ with CSV export.
 | Filters | Period and hospital (ELT Summary bar). The KPI tab sets the period type. | Every filter, plus payer, service, RCM area, root cause |
 | Metric Dictionary | The 20 v1 metrics (16 in Performance vs. Target, 4 on the KPI cards only) | Every metric |
 
-\* Not in the current dataset: the card shows modeled sample data with the asterisk, and the page
-shows the asterisk legend. DN-15 (Denial write-offs) has the short name "Write-offs $", so the
+\* Not in the current dataset: the card shows modeled sample data. v1 shows no asterisk and no
+asterisk legend (the full concept shows both). DN-15 (Denial write-offs) has the short name "Write-offs $", so the
 card reads "Write-offs $"; it holds denial write-offs only.
 
 FN-01, FN-02, AR-03, AR-04, CA-13, DN-05, PA-22 and PA-58 have no target in `config/targets.config.json`, so they show "No
@@ -285,7 +285,7 @@ switches, the metric definition pop-up, Metric Analysis, the Metric catalog and 
 coverage table ("In current dataset" column), and the Metric Dictionary export. Each page has a
 legend under its title.
 
-These items are planned for v3+. Most show only in the Full concept; v1 shows two of them on its KPI cards (CC-02, CA-04). The Metric Dictionary and the
+These items are planned for v3+. Most show only in the Full concept; v1 shows two of them on its KPI cards (CC-02, CA-04), with no asterisk. The Metric Dictionary and the
 Metric catalog show the release and the workbook column that fills each metric.
 
 The rules are in `src/config/datasetGaps.ts`:
