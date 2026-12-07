@@ -101,6 +101,11 @@ describe('v1 scope', () => {
     expect([...V1_ANALYTICS_METRICS].sort()).toEqual([...V1_METRICS].sort());
   });
 
+  it('has the Middle groups as sub tabs: Charge, coding, documentation and DNFB', () => {
+    expect(V1_ANALYTICS.middle.subtabs).toBe(true);
+    expect(V1_ANALYTICS.middle.groups.map((g) => g.name)).toEqual(['Charge, coding, documentation', 'DNFB']);
+  });
+
   it('has the Back groups as sub tabs: Billing, Denials, A/R, Cash', () => {
     expect(V1_ANALYTICS.back.subtabs).toBe(true);
     expect(V1_ANALYTICS.back.groups.map((g) => g.name)).toEqual(['Billing', 'Denials', 'A/R', 'Cash']);

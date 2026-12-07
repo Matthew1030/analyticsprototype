@@ -122,8 +122,8 @@ export const V1_METRICS = [...V1_TABLE_METRICS, ...V1_CARD_ONLY];
  * Analytics tabs: the 20 v1 metrics by stage of the revenue cycle, as on the client KPI inventory.
  * Front = Patient Access. Middle = charge capture, coding, documentation and unbilled (DNFB).
  * Back = billing, denials, A/R, cash and enterprise financials. Each group is one trend and one
- * hospital breakdown with a metric switch. On the Back tab the groups (Billing, Denials, A/R, Cash)
- * are sub tabs, to keep scrolling to a minimum.
+ * hospital breakdown with a metric switch. On the Middle and Back tabs the groups
+ * (Middle: Charge, coding, documentation and DNFB; Back: Billing, Denials, A/R, Cash) are sub tabs, to keep scrolling to a minimum.
  */
 export type Stage = 'front' | 'middle' | 'back';
 export interface AnalyticsGroup { name: string; metrics: string[] }
@@ -138,9 +138,10 @@ export const V1_ANALYTICS: Record<Stage, { label: string; question: string; grou
   middle: {
     label: 'Middle',
     question: 'Are charges, coding and documentation complete, and how much is waiting to be billed?',
+    subtabs: true,
     groups: [
-      { name: 'Charge capture, coding and documentation', metrics: ['coding_denial_rate', 'documentation_denial_rate', 'late_charge_pct'] },
-      { name: 'Unbilled (DNFB)', metrics: ['dnfb_days', 'dnfb_dollars'] },
+      { name: 'Charge, coding, documentation', metrics: ['coding_denial_rate', 'documentation_denial_rate', 'late_charge_pct'] },
+      { name: 'DNFB', metrics: ['dnfb_days', 'dnfb_dollars'] },
     ],
   },
   back: {

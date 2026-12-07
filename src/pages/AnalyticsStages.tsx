@@ -47,7 +47,7 @@ function SubTabs({ groups }: { groups: AnalyticsGroup[] }) {
   const [cur, open] = useTab(tabs, 'sub');
   const g = groups.find((x) => slug(x.name) === cur)!;
   return (
-    <TabBox id="substage" tabs={tabs} current={cur} onOpen={open} label="Back-end areas">
+    <TabBox id="substage" tabs={tabs} current={cur} onOpen={open} label="Areas of this stage">
       <div className="stage-panel">
         <Cards ids={g.metrics} />
         <GroupView key={g.name} group={g} />
