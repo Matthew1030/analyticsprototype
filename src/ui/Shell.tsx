@@ -11,7 +11,7 @@ import { DIMENSION_LABEL, members } from '../services/analytics';
 import { scopeText, useApp, type Audience, type PageId, type Route, type SimState } from '../state/AppState';
 import { GapLegend, PeriodInput } from './common';
 import { Icon } from './icons';
-import { isV1, V1_SCOPE, VERSION_LABEL, type Version } from '../config/v1';
+import { isV1, V1_PAGES, VERSION_LABEL, type Version } from '../config/v1';
 
 /**
  * The three product experiences: See (ELT Summary), Understand (Analytics), Act (Worklists), and
@@ -54,14 +54,13 @@ export function sectionOf(page: PageId): Section {
   return PAGE_BY_ID[page]?.section ?? 'elt';
 }
 
-/** First page of a dashboard. In v1, Analytics opens on the Denials page. */
-export function sectionHome(section: Section, version: Version): PageId {
-  const home = SECTIONS.find((x) => x.id === section)!.home;
-  return isV1(version) && section === 'analytics' ? 'denials' : home;
+/** First page of a dashboard. */
+export function sectionHome(section: Section): PageId {
+  return SECTIONS.find((x) => x.id === section)!.home;
 }
 
 /** Pages a version shows in the page tabs. */
-const inVersion = (id: PageId, v: Version) => (isV1(v) ? V1_SCOPE[v].pages.includes(id) : true);
+const inVersion = (id: PageId, v: Version) => (isV1(v) ? V1_PAGES.includes(id) : true);
 
 // ---------------------------------------------------------------- prototype bar
 
@@ -102,8 +101,7 @@ export function PrototypeBar() {
 }
 
 const VERSIONS: { v: Version; note: string }[] = [
-  { v: 'v1', note: 'v1 option A: ELT Summary with six KPIs and the Denials page' },
-  { v: 'v1b', note: 'v1 option B (simple, lovable, complete): the ELT Summary only, with Daily, Weekly and Monthly tabs. No analytics views' },
+  { v: 'v1', note: 'v1 (simple, lovable, complete): the ELT Summary only, with Daily, Weekly and Monthly tabs. No analytics views' },
   { v: 'full', note: 'The full concept: every planned page, including later releases' },
 ];
 
@@ -156,9 +154,9 @@ function SectionNav() {
   const last = useRef<Record<Section, PageId>>({ elt: 'executive', analytics: 'cycle', worklists: 'wl-denials', dictionary: 'dictionary' });
   if (PAGE_BY_ID[route.page]?.nav) last.current[current] = route.page;
   const v1 = isV1(version);
-  // In v1 a dashboard shows only when the option has its home page (v1 (B) has no Analytics).
-  const sections = v1 ? SECTIONS.filter((x) => x.id !== 'worklists' && V1_SCOPE[version].pages.includes(sectionHome(x.id, version))) : SECTIONS;
-  const home = (x: (typeof SECTIONS)[number]) => (v1 ? sectionHome(x.id, version) : current === x.id ? x.home : last.current[x.id]);
+  // In v1 a dashboard shows only when v1 has its home page (v1 has no Analytics and no Worklists).
+  const sections = v1 ? SECTIONS.filter((x) => V1_PAGES.includes(sectionHome(x.id))) : SECTIONS;
+  const home = (x: (typeof SECTIONS)[number]) => (v1 ? sectionHome(x.id) : current === x.id ? x.home : last.current[x.id]);
   return (
     <nav className="sections" aria-labelledby="proto-dash-label">
       {sections.map((x, i) => {
@@ -422,14 +420,14 @@ function pageNote(f: SelField) {
 // ---------------------------------------------------------------- canvas header
 
 export function Crumbs({ extra }: { extra?: ReactNode }) {
-  const { route, trail, back, go, version } = useApp();
+  const { route, trail, back, go } = useApp();
   const section = SECTIONS.find((x) => x.id === sectionOf(route.page))!;
   return (
     <nav className="crumbs" aria-label="Breadcrumb">
       {trail.length > 0 && (
         <button type="button" className="crumb-back" onClick={back} title="Back to the previous view"><Icon name="back" size={12} /> Back</button>
       )}
-      {trail.length === 0 && <button type="button" className="crumb" onClick={() => go(sectionHome(section.id, version))}>{section.label}</button>}
+      {trail.length === 0 && <button type="button" className="crumb" onClick={() => go(sectionHome(section.id))}>{section.label}</button>}
       {trail.map((r, i) => (
         <span key={i} className="crumb-item">{i > 0 && <span className="crumb-sep">›</span>}<span className="crumb muted-crumb">{routeLabel(r)}</span></span>
       ))}

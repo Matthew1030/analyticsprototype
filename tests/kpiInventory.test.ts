@@ -76,8 +76,11 @@ describe('KPI inventory metrics are consistent', () => {
     expect(st.reduce((a, b) => a + b, 0)).toBeCloseTo(open, 6);
   });
 
-  it('late charges $ and % agree with gross charges', () => {
-    expect(v('late_charges_dollars') / v('gross_charges')).toBeCloseTo(v('late_charge_pct'), 9);
+  it('late charge % is the late charges posted in the period (4+ days after discharge) over gross charges', () => {
+    const posted = e.sum('acc', 'lateAmt', 'lateD', last.startDay, last.endDay, {});
+    expect(posted).toBeGreaterThan(0);
+    expect(posted / v('gross_charges')).toBeCloseTo(v('late_charge_pct'), 9);
+    for (let i = 0; i < ds.acc.n; i++) if (ds.acc.lateD[i] >= 0) expect(ds.acc.lateD[i] - ds.acc.dd[i]).toBeGreaterThanOrEqual(4);
   });
 
   it('contractual adjustments $ and % agree', () => {

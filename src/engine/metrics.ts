@@ -393,14 +393,15 @@ export const METRICS: MetricDef[] = [
   },
   {
     id: 'net_collection_rate', code: 'CA-04', name: 'Net collection rate', area: 'Cash', unit: 'pct', direction: 'up', type: 'flow', page: 'cash', finest: 'month',
-    definition: 'Payments received to date on accounts discharged 7–9 months before period end, as a share of their expected net revenue (mature cohort).',
-    calculation: 'SUM(payments to date) / SUM(expected_net) WHERE discharge_date IN (period end −9 to −7 months)',
-    formula: 'Payments to date / expected net revenue, for accounts discharged 7–9 months before period end',
-    sourceFields: ['transaction.amount', 'account.expected_net', 'account.discharge_date'], multiDef: true, fact: 'acc',
+    definition: 'Payments matched to the discharge-date cohort, as a share of the cohort gross charges less contractual adjustments. The cohort is the accounts discharged in the period, lagged 180 days.',
+    calculation: 'SUM(payments matched to the cohort) / (SUM(gross_charges) − SUM(contractual_adjustments)) WHERE discharge_date IN (period −180 days)',
+    formula: 'Matched payments for the discharge-date cohort / (cohort gross charges − contractual adjustments), lagged 180 days',
+    sourceFields: ['transaction.amount', 'account.gross_charges', 'account.contractual_adjustments', 'account.discharge_date'], multiDef: true, fact: 'acc',
     compute: (c) => {
-      const st = monthEndDay(c.r.endMi - 9) + 1;
-      const en = monthEndDay(c.r.endMi - 6);
+      const st = c.r.startDay - 180;
+      const en = c.r.endDay - 180;
       if (st < c.e.ds.meta.accountsCompleteFromDay) return null; // cohort older than the loaded history
+      // Gross charges − contractual adjustments = expected net revenue (FN-04 = gross − net).
       const paid = c.e.sum('acc', 'payAmt', 'dd', st, en, c.sel) + c.e.sum('acc', 'pos', 'dd', st, en, c.sel);
       return div(paid, net(c, st, en));
     },
@@ -619,7 +620,7 @@ export const METRICS: MetricDef[] = [
     compute: (c) => { const st = appealStatusCounts(c.e, endOf(c), c.sel); return st[1] + st[2] + st[3]; },
   },
   {
-    id: 'denial_writeoffs', code: 'DN-15', name: 'Denial write-offs', area: 'Denials', unit: 'usd', direction: 'down', type: 'flow', page: 'denials',
+    id: 'denial_writeoffs', code: 'DN-15', name: 'Denial write-offs', short: 'Write-offs $', area: 'Denials', unit: 'usd', direction: 'down', type: 'flow', page: 'denials',
     definition: 'Expected net revenue written off after a final denial, by write-off date.',
     calculation: 'SUM(transaction.amount) WHERE type = DENIAL_WRITE_OFF AND post_date IN period',
     formula: 'Total expected net revenue written off after a final denial',
@@ -759,11 +760,12 @@ export const METRICS: MetricDef[] = [
   },
   {
     id: 'late_charge_pct', code: 'CC-02', name: 'Late charges', short: 'Late charge %', area: 'Charge Capture', unit: 'pct', direction: 'down', type: 'flow', page: 'midcycle', digits: 2,
-    definition: 'Charges posted after the final bill (requiring a late charge or corrected claim), as a share of gross charges.',
-    calculation: 'SUM(charge.amount WHERE post_date > final_bill_date) / SUM(gross_charges), by discharge date',
-    formula: 'Charges posted after the final bill / gross charges',
-    sourceFields: ['charge.amount', 'charge.post_date', 'account.final_bill_date'], fact: 'acc',
-    compute: (c) => div(s(c, 'lateAmt', 'dd'), gross(c)),
+    definition: 'Late charge dollars posted in the period (charges posted 4 or more days after discharge), as a share of gross revenue posted in the period.',
+    calculation: 'SUM(charge.amount WHERE post_date − discharge_date >= 4 AND post_date IN period) / SUM(gross_charges WHERE post_date IN period)',
+    formula: 'Late charge dollars posted (4+ days after discharge) / gross revenue posted',
+    sourceFields: ['charge.amount', 'charge.post_date', 'account.discharge_date'], fact: 'acc',
+    // Prototype: gross revenue posted is modeled as gross charges by discharge date.
+    compute: (c) => div(s(c, 'lateAmt', 'lateD'), gross(c)),
   },
   {
     id: 'missing_charges', code: 'CC-03', name: 'Missing charges recovered', area: 'Charge Capture', unit: 'usd', direction: 'none', type: 'flow', page: 'midcycle',
@@ -1164,7 +1166,7 @@ export const METRICS: MetricDef[] = [
     compute: (c) => { const b = cashByAge(c.e, c.r.startDay, c.r.endDay, c.sel, CASH_AGE); const t = b.reduce((a, x) => a + x, 0); return div(b[0] + b[1] + b[2], t); },
   },
   {
-    // Added for the v1 (B) Monthly KPIs. Same-period gross revenue (no lag): to be confirmed with the client.
+    // Added for v1 (Performance vs. Target, Monthly). Same-period gross revenue (no lag): to be confirmed with the client.
     id: 'cash_pct_gross', code: 'CA-13', name: 'Cash as % of gross revenue', short: 'Cash % gross rev', area: 'Cash', unit: 'pct', direction: 'up', type: 'flow', page: 'cash', finest: 'month',
     definition: 'Cash posted in the period as a percentage of gross revenue (gross charges for accounts discharged) in the same period.',
     calculation: '(Cash Posted ÷ Gross Revenue $ by discharge date) × 100',
