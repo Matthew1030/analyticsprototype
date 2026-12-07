@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-  availableAt, CADENCES, V1_CARD_ONLY, V1_ELT_CADENCES, V1_ELT_GROUPS, V1_ELT_TABS, V1_FREQUENCY, V1_METRICS, V1_PAGES,
+  availableAt, CADENCES, V1_ANALYTICS, V1_ANALYTICS_METRICS, STAGES, V1_CARD_ONLY, V1_ELT_CADENCES, V1_ELT_GROUPS, V1_ELT_TABS, V1_FREQUENCY, V1_METRICS, V1_PAGES,
   V1_TABLE_METRICS, VERSION_LABEL, VERSION_QUERY, v1Views,
 } from '../src/config/v1';
 import { notInDataset } from '../src/config/datasetGaps';
@@ -58,7 +58,7 @@ describe('v1 scope', () => {
   it('lists the KPI card metrics that are not table rows', () => {
     expect([...V1_CARD_ONLY].sort()).toEqual(['denial_writeoffs', 'dnfb_dollars', 'late_charge_pct', 'net_collection_rate']);
     expect(V1_METRICS).toHaveLength(20);
-    for (const id of V1_METRICS) expect(v1Views(id), id).toEqual(['ELT Summary']);
+    for (const id of V1_METRICS) expect(v1Views(id), id).toEqual(['ELT Summary', 'Analytics']);
   });
 
   it('puts Performance vs. Target in four tabs, Denials in a tab of its own', () => {
@@ -90,7 +90,22 @@ describe('v1 scope', () => {
     expect(at('month')).toEqual(V1_TABLE_METRICS);
   });
 
-  it('has the ELT Summary and the Metric Dictionary only (no analytics views)', () => {
-    expect(V1_PAGES).toEqual(['executive', 'dictionary']);
+  it('has the ELT Summary, Analytics and the Metric Dictionary', () => {
+    expect(V1_PAGES).toEqual(['executive', 'analytics', 'dictionary']);
+  });
+
+  it('has Analytics tabs Front, Middle and Back, with the 20 v1 metrics once each', () => {
+    expect(STAGES.map((s) => V1_ANALYTICS[s].label)).toEqual(['Front', 'Middle', 'Back']);
+    expect(V1_ANALYTICS_METRICS).toHaveLength(20);
+    expect(new Set(V1_ANALYTICS_METRICS).size).toBe(20);
+    expect([...V1_ANALYTICS_METRICS].sort()).toEqual([...V1_METRICS].sort());
+  });
+
+  it('puts each metric on the tab of its revenue cycle stage', () => {
+    const area = (s: 'front' | 'middle' | 'back') => [...new Set(V1_ANALYTICS[s].groups.flatMap((g) => g.metrics).map((id) => METRIC_BY_ID[id].area))].sort();
+    expect(area('front')).toEqual(['Patient Access']);
+    expect(area('middle')).toEqual(['Billing', 'Charge Capture', 'Clinical Documentation', 'Coding']);
+    expect(V1_ANALYTICS.middle.groups.flatMap((g) => g.metrics).filter((id) => METRIC_BY_ID[id].area === 'Billing')).toEqual(['dnfb_days', 'dnfb_dollars']);
+    expect(area('back')).toEqual(['A/R', 'Billing', 'Cash', 'Denials', 'Financial']);
   });
 });

@@ -486,7 +486,7 @@ code, .mono { font-family: var(--mono); font-size: 11px; }
 .tabs-worklists .tabs-lead b { color: #9a5200; }
 
 /* ---------- ELT Summary: executive view, low density, high signal ---------- */
-.app-elt, .app-dictionary { grid-template-rows: 34px 44px 1fr 24px; }
+.app-elt, .app-dictionary, .app-v1.app-analytics { grid-template-rows: 34px 44px 1fr 24px; }
 .app-elt .canvas { background: #f3f5f7; padding: 18px 24px 24px; }
 .elt { max-width: 1360px; margin: 0 auto; display: grid; gap: 20px; }
 .elt-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; padding-bottom: 14px; border-bottom: 1px solid var(--line-2); }
@@ -666,7 +666,7 @@ code, .mono { font-family: var(--mono); font-size: 11px; }
   .multiples { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .acct-split { grid-template-columns: minmax(0, 1fr); }
   .elt-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .app-elt, .app-dictionary { grid-template-rows: 34px 44px 1fr 0; }
+  .app-elt, .app-dictionary, .app-v1.app-analytics { grid-template-rows: 34px 44px 1fr 0; }
   .app-elt .canvas { padding: 14px 12px; }
   .section-btn { padding: 0 8px; }
   .section-step { display: none; }
@@ -759,3 +759,6 @@ code, .mono { font-family: var(--mono); font-size: 11px; }
 .elt-kpi.elt-kpi-static { cursor: default; }
 .elt-kpi.elt-kpi-static:hover { border-color: var(--line); box-shadow: none; }
 .elt-asof { display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 3px; background: var(--surface-3); color: var(--muted); font-size: 10.5px; font-weight: 500; white-space: nowrap; }
+
+/* v1 Analytics (Front, Middle, Back): the tab panel holds the bands. */
+.app-v1 .stage-panel { display: grid; gap: 10px; align-content: start; padding: 10px; }

@@ -33,7 +33,7 @@ GitHub Pages: `.github/workflows/pages.yml` tests, builds and deploys `dist` on 
 The **Version** switch in the prototype controls bar shows one of two scopes. The prototype opens in
 **v1**. Add `?v=full` to the URL (before the `#`) to open the full concept. The plain URL shows v1
 (the former `?v=a` link also opens v1).
-
+v1 is the simple, lovable, complete (SLC) release: the ELT Summary, plus an Analytics view with Front, Middle and Back tabs (built from the same 20 metrics).
 v1 is the simple, lovable, complete (SLC) release: the ELT Summary only, with no analytics views.
 An ELT user opens it and sees overall RCM performance with no set-up. The Daily, Weekly and Monthly
 tabs are one global filter: the tab sets the period type, the headline KPI cards for that period,
@@ -52,7 +52,7 @@ with CSV export.
 | | v1 (default) | Full concept |
 |---|---|---|
 | ELT Summary | Three reporting-period tabs (one filter for the KPI cards and Performance vs. Target). **Daily** (6 cards): DN-05 (gross initial denials $), CA-01, BL-07 (DNFB $), BL-08 (DNFB days), PA-22 (POS collections), CC-02 (late charges % of gross revenue) \*. **Weekly** (6 cards): DN-04 (gross initial denial rate), CA-01, BL-07, BL-08, AR-06 (gross days in A/R), DN-15 (write-offs $). **Monthly** (7 cards, four to a row): DN-04, CA-01, BL-01 (clean claim rate), CA-04 (net collection rate) \*, AR-06, DN-15, FN-02 (gross revenue). No Performance Trends. KPI cards do not drill. Performance vs. Target in four tabs: Financial / Cash / AR · Denials · Billing / Mid-Cycle · Patient Access, with only the metrics available at the period (a tab with none is left out). A row click shows or hides the metric on Selected Metric Trends. | Everything |
-| Analytics | Not shown | Every page and tab |
+| Analytics | Three tabs by stage of the revenue cycle, from the 20 v1 metrics (each on one tab). **Front** (4): PA-02, PA-08, PA-22, PA-58. **Middle** (5): CO-04, CD-02, CC-02, BL-08, BL-07. **Back** (11): BL-01, DN-04, DN-05, DN-15, DN-16, AR-06, AR-07, CA-01, CA-13, CA-04, FN-02. Each tab has KPI cards, then a trend and a hospital breakdown for each group of related metrics, with a switch between the metrics in the group. Uses the global period and hospital filters. | Every page and tab |
 | Worklists | Not shown | Shown (planned for v2) |
 | Filters | Period and hospital (ELT Summary bar). The KPI tab sets the period type. | Every filter, plus payer, service, RCM area, root cause |
 | Metric Dictionary | The 20 v1 metrics (16 in Performance vs. Target, 4 on the KPI cards only) | Every metric |
