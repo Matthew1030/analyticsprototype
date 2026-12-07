@@ -101,6 +101,11 @@ describe('v1 scope', () => {
     expect([...V1_ANALYTICS_METRICS].sort()).toEqual([...V1_METRICS].sort());
   });
 
+  it('has the Back groups as sub tabs: Billing, Denials, A/R, Cash', () => {
+    expect(V1_ANALYTICS.back.subtabs).toBe(true);
+    expect(V1_ANALYTICS.back.groups.map((g) => g.name)).toEqual(['Billing', 'Denials', 'A/R', 'Cash']);
+  });
+
   it('puts each metric on the tab of its revenue cycle stage', () => {
     const area = (s: 'front' | 'middle' | 'back') => [...new Set(V1_ANALYTICS[s].groups.flatMap((g) => g.metrics).map((id) => METRIC_BY_ID[id].area))].sort();
     expect(area('front')).toEqual(['Patient Access']);

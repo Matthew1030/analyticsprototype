@@ -122,11 +122,12 @@ export const V1_METRICS = [...V1_TABLE_METRICS, ...V1_CARD_ONLY];
  * Analytics tabs: the 20 v1 metrics by stage of the revenue cycle, as on the client KPI inventory.
  * Front = Patient Access. Middle = charge capture, coding, documentation and unbilled (DNFB).
  * Back = billing, denials, A/R, cash and enterprise financials. Each group is one trend and one
- * hospital breakdown with a measure switch.
+ * hospital breakdown with a metric switch. On the Back tab the groups (Billing, Denials, A/R, Cash)
+ * are sub tabs, to keep scrolling to a minimum.
  */
 export type Stage = 'front' | 'middle' | 'back';
 export interface AnalyticsGroup { name: string; metrics: string[] }
-export const V1_ANALYTICS: Record<Stage, { label: string; question: string; groups: AnalyticsGroup[] }> = {
+export const V1_ANALYTICS: Record<Stage, { label: string; question: string; groups: AnalyticsGroup[]; /** Groups are sub tabs of the stage (less scrolling) instead of sections. */ subtabs?: boolean }> = {
   front: {
     label: 'Front',
     question: 'Are we getting registration, clearance and point-of-service collections right before service?',
@@ -145,11 +146,12 @@ export const V1_ANALYTICS: Record<Stage, { label: string; question: string; grou
   back: {
     label: 'Back',
     question: 'Are claims going out clean, and are we getting paid and collecting what we are owed?',
+    subtabs: true,
     groups: [
       { name: 'Billing', metrics: ['clean_claim_rate'] },
       { name: 'Denials', metrics: ['denial_dollar_rate', 'denial_dollars', 'denial_writeoffs', 'denial_wo_pct_npsr'] },
       { name: 'A/R', metrics: ['gross_ar_days', 'ar_gt90_pct'] },
-      { name: 'Cash and financial', metrics: ['cash', 'cash_pct_gross', 'net_collection_rate', 'gross_charges'] },
+      { name: 'Cash', metrics: ['cash', 'cash_pct_gross', 'net_collection_rate', 'gross_charges'] },
     ],
   },
 };
