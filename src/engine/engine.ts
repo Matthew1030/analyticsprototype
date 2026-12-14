@@ -3,6 +3,7 @@
 // average of ratios. In production the same contract is served by the analytics data service.
 
 import type { Dataset } from '../data/model';
+import { monthEndDay, monthIndexOfDay } from '../data/dates';
 
 /** Filter fields that every fact can carry. Region and facility type resolve to facilities. */
 export type CoreField = 'facility' | 'region' | 'facilityType' | 'payer' | 'financialClass' | 'serviceLine' | 'patientType';
@@ -299,21 +300,28 @@ export class Engine {
     return out;
   }
 
-  /** Latest snapshot day that is on or before the given day. */
-  snapshotDayOnOrBefore(fact: 'ar' | 'dnfb', day: number): number | null {
+  /**
+   * Latest snapshot day that is on or before the given day. A/R has full snapshots at month ends and
+   * summary snapshots on the other Saturdays (facility, payer and service line only, for Gross A/R
+   * days by week). The weekly ones are used only with weekly: true.
+   */
+  snapshotDayOnOrBefore(fact: 'ar' | 'dnfb', day: number, opts: { weekly?: boolean } = {}): number | null {
     let best: number | null = null;
-    for (const d of this.byDay[fact].keys()) if (d <= day && (best === null || d > best)) best = d;
+    for (const d of this.snapshotDays(fact, opts)) if (d <= day && (best === null || d > best)) best = d;
     return best;
   }
 
-  snapshotDays(fact: 'ar' | 'dnfb'): number[] {
-    return [...this.byDay[fact].keys()].sort((a, b) => a - b);
+  snapshotDays(fact: 'ar' | 'dnfb', opts: { weekly?: boolean } = {}): number[] {
+    const all = [...this.byDay[fact].keys()].sort((a, b) => a - b);
+    return fact === 'ar' && !opts.weekly ? all.filter(isMonthEnd) : all;
   }
 
   clearCache() {
     this.cache.clear();
   }
 }
+
+const isMonthEnd = (d: number) => monthEndDay(monthIndexOfDay(d)) === d;
 
 function indexByDay(days: Float64Array, n: number): Map<number, number[]> {
   const m = new Map<number, number[]>();

@@ -60,7 +60,7 @@ describe('metrics by day and week', () => {
   });
 
   it('shows no value, with a reason, for metrics that need a month', () => {
-    for (const id of ['gross_ar_days', 'ar_gt90_pct', 'cash_pct_npsr', 'avoidable_wo_pct_net', 'net_collection_rate']) {
+    for (const id of ['ar_gt90_pct', 'cash_pct_npsr', 'avoidable_wo_pct_net', 'net_collection_rate']) {
       for (const p of [day, week]) {
         const r = evaluate(METRIC_BY_ID[id], e, p, {});
         expect(r.value, `${id} ${p.kind}`).toBeNull();
@@ -68,6 +68,30 @@ describe('metrics by day and week', () => {
       }
       expect(evaluate(METRIC_BY_ID[id], e, monthPeriod(ds.meta.endMonth), {}).value, id).not.toBeNull();
     }
+  });
+
+  it('calculates Gross A/R days by week (weekly A/R snapshots) but not by day', () => {
+    const r = evaluate(METRIC_BY_ID.gross_ar_days, e, week, {});
+    expect(r.value).toBeGreaterThan(0);
+    expect(evaluate(METRIC_BY_ID.gross_ar_days, e, day, {}).value).toBeNull();
+    // The weekly value is near the month-end values (same definition, a few days apart).
+    const m = evaluate(METRIC_BY_ID.gross_ar_days, e, monthPeriod(ds.meta.endMonth), {}).value!;
+    expect(Math.abs(r.value! - m) / m).toBeLessThan(0.5);
+    // A week more than 12 months back has no weekly snapshot: no value, with the reason.
+    const old = availablePeriods('week', ds.meta.windowStartMonth, ds.meta.endMonth).at(-1)!;
+    const o = evaluate(METRIC_BY_ID.gross_ar_days, e, old, {});
+    expect(o.value).toBeNull();
+    expect(o.noData).toMatch(/12 months/);
+  });
+
+  it('reads the other A/R metrics from month-end snapshots only', () => {
+    const monthEnds = e.snapshotDays('ar');
+    const all = e.snapshotDays('ar', { weekly: true });
+    expect(monthEnds.length).toBe(ds.meta.endMonth - ds.meta.windowStartMonth + 2); // window plus the month before
+    expect(all.length).toBeGreaterThan(monthEnds.length + 40); // plus about 52 weekly snapshots
+    // A week end that is not a month end gives the month end before it, as before weekly snapshots.
+    const sat = all.find((d) => !monthEnds.includes(d))!;
+    expect(monthEnds).toContain(e.snapshotDayOnOrBefore('ar', sat));
   });
 
   it('calculates DNFB snapshot metrics by week but not by day', () => {

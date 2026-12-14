@@ -64,6 +64,8 @@ export interface MetricDef {
    * revenue averages or monthly cohorts. Shorter periods show no value.
    */
   finest?: 'week' | 'month';
+  /** Reason shown when the metric has no value, in place of the general one. */
+  noDataNote?: string;
   /** Time recency: how often the value refreshes (Hourly, Daily, Weekly, Monthly, Yearly). Not set yet. */
   recency?: 'H' | 'D' | 'W' | 'M' | 'Y';
   definition: string;
@@ -114,6 +116,8 @@ const insuredSel = (c: Ctx): Ctx => {
   return { ...c, sel: { ...c.sel, financialClass: cur?.length ? all.filter((i) => cur.includes(i)) : all } };
 };
 const arDay = (c: Ctx) => c.e.snapshotDayOnOrBefore('ar', c.r.endDay);
+/** Latest A/R snapshot including the weekly summary ones (Gross A/R days only: no aging or status split). */
+const arDayWeekly = (c: Ctx) => c.e.snapshotDayOnOrBefore('ar', c.r.endDay, { weekly: true });
 const dnfbDay = (c: Ctx) => c.e.snapshotDayOnOrBefore('dnfb', c.r.endDay);
 const ar = (c: Ctx, col: 'gross' | 'net', f: { billed?: number[]; ageMin?: number; ageMax?: number } = {}) => {
   const d = arDay(c);
@@ -496,12 +500,19 @@ export const METRICS: MetricDef[] = [
     compute: (c0) => { const c = whole(c0); const v = ar(c, 'net'); return v === null ? null : div(v, adnr(c, arDay(c)!)); },
   },
   {
-    id: 'gross_ar_days', code: 'AR-06', name: 'Gross A/R days', area: 'A/R', unit: 'days', direction: 'down', type: 'balance', page: 'ar', finest: 'month',
-    definition: 'Month-end gross accounts receivable divided by trailing average daily gross patient service revenue.',
+    id: 'gross_ar_days', code: 'AR-06', name: 'Gross A/R days', area: 'A/R', unit: 'days', direction: 'down', type: 'balance', page: 'ar', finest: 'week',
+    noDataNote: 'No data for the current filters, or the week is more than 12 months before the latest data (weekly A/R snapshots cover the last 12 months).',
+    definition: 'Period-end gross accounts receivable (weekly Saturday or month-end snapshot) divided by trailing average daily gross patient service revenue.',
     calculation: 'Ending Gross AR ÷ (Trailing 90-Day Gross Patient Service Revenue ÷ 90)',
     formula: 'Gross A/R at period end / average daily gross revenue (last 90 days)',
     sourceFields: ['ar_snapshot.gross_balance', 'account.gross_charges'], multiDef: true, fact: 'ar',
-    compute: (c0) => { const c = whole(c0); const v = ar(c, 'gross'); return v === null ? null : div(v, adgr(c, arDay(c)!)); },
+    compute: (c0) => {
+      const c = whole(c0);
+      // A week reads the snapshot of its own Saturday (weekly snapshots cover the last 12 months only);
+      // longer periods read the month-end snapshot, as the other A/R metrics do.
+      const d = c.r.grain === 'week' ? (arDayWeekly(c) === c.r.endDay ? c.r.endDay : null) : arDay(c);
+      return d === null ? null : div(c.e.snapshot('ar', 'gross', d, c.sel), adgr(c, d));
+    },
   },
   {
     id: 'ar_gt90_pct', code: 'AR-07', name: 'A/R > 90 days', area: 'A/R', unit: 'pct', direction: 'down', type: 'balance', page: 'ar', finest: 'month',
@@ -1272,7 +1283,7 @@ export function validFor(m: MetricDef, grain: SubMonthGrain): boolean {
 }
 
 const FINEST_REASON: Record<'week' | 'month', string> = {
-  week: 'Calculated by week or longer (weekly DNFB snapshots). Select a week or a longer period.',
+  week: 'Calculated by week or longer (weekly snapshots). Select a week or a longer period.',
   month: 'Calculated by month or longer. Select a month or a longer period.',
 };
 
@@ -1290,6 +1301,6 @@ export function evaluate(m: MetricDef, e: Engine, r: Range, sel: Selections): Me
   const v = m.compute(ctx);
   const t = m.target ? m.target(ctx) : staticT;
   const res: MetricResult = { value: v !== null && Number.isFinite(v) ? v : null, target: t, watch: watchFor(m.id, t) };
-  if (res.value === null) res.noData = 'No data for the current filters.';
+  if (res.value === null) res.noData = m.noDataNote ?? 'No data for the current filters.';
   return res;
 }

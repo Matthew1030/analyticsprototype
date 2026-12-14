@@ -2,7 +2,8 @@
 // or the full concept with every planned page.
 // - v1: the simple, lovable, complete (SLC) release: the ELT Summary only, with Daily, Weekly and
 //   Monthly tabs. The tab is one global period filter: it sets the headline KPIs and the metrics in
-//   Performance vs. Target (only the metrics available at that period). Performance vs. Target is
+//   Performance vs. Target (only the metrics available at that period). Every KPI card metric is
+//   also a Performance vs. Target row on the same tab. Performance vs. Target is
 //   in four tabs (Financial / Cash / AR, Denials, Billing / Mid-Cycle, Patient Access). No
 //   analytics views.
 // This file is the one place that says what v1 holds.
@@ -23,7 +24,7 @@ export type Cadence = 'day' | 'week' | 'month';
  * ELT Summary reporting-period tabs (Daily, Weekly, Monthly), each with its headline KPI cards (one
  * catalog metric a card). The tab is the one period filter for the page: it sets the KPI cards and
  * the metrics in Performance vs. Target (see V1_FREQUENCY). A card metric that is calculated only by
- * week or by month (DNFB, A/R) shows its latest snapshot, labeled "As of <date>".
+ * week (DNFB, Gross A/R days) shows its latest weekly snapshot on the Daily tab, labeled "As of <date>".
  */
 export const V1_ELT_CADENCES: Record<Cadence, { label: string; kpis: string[] }> = {
   day: {
@@ -64,17 +65,17 @@ export const V1_ELT_CADENCES: Record<Cadence, { label: string; kpis: string[] }>
 export const CADENCES: Cadence[] = ['day', 'week', 'month'];
 
 /**
- * Performance vs. Target: the 16 v1 metrics by RCM area. Gross replaces net where the catalog has a
- * gross version (FN-02, CA-13, AR-06); DN-16 stays on NPSR. Some KPI card metrics are on the cards
- * only, not rows of the table (V1_CARD_ONLY).
+ * Performance vs. Target: the 20 v1 metrics by RCM area. Gross replaces net where the catalog has a
+ * gross version (FN-02, CA-13, AR-06); DN-16 stays on NPSR. Every KPI card metric is a row of the
+ * table, on each tab where it is a card (rule checked in tests/v1.test.ts).
  */
 export const V1_ELT_GROUPS: { name: string; metrics: string[] }[] = [
   { name: 'Financial', metrics: ['gross_charges'] },
-  { name: 'Cash', metrics: ['cash', 'cash_pct_gross'] },
+  { name: 'Cash', metrics: ['cash', 'cash_pct_gross', 'net_collection_rate'] },
   { name: 'A/R', metrics: ['gross_ar_days', 'ar_gt90_pct'] },
-  { name: 'Denials', metrics: ['denial_dollar_rate', 'denial_dollars', 'denial_wo_pct_npsr'] },
-  { name: 'Billing', metrics: ['clean_claim_rate', 'dnfb_days'] },
-  { name: 'Mid-cycle', metrics: ['documentation_denial_rate', 'coding_denial_rate'] },
+  { name: 'Denials', metrics: ['denial_dollar_rate', 'denial_dollars', 'denial_writeoffs', 'denial_wo_pct_npsr'] },
+  { name: 'Billing', metrics: ['clean_claim_rate', 'dnfb_dollars', 'dnfb_days'] },
+  { name: 'Mid-cycle', metrics: ['documentation_denial_rate', 'coding_denial_rate', 'late_charge_pct'] },
   { name: 'Patient Access', metrics: ['front_end_denial_rate', 'fin_clearance_rate', 'pos_collections', 'pos_pct_sp_cash'] },
 ];
 
@@ -83,18 +84,21 @@ const W: Cadence[] = ['week', 'month'];
 const M: Cadence[] = ['month'];
 
 /**
- * Reporting periods at which each Performance vs. Target metric is available and meaningful. At a
- * period not listed, the metric is hidden from the table (no blank row). Rules: A/R is calculated
- * from month-end snapshots (month only); DNFB from weekly snapshots (week and month); ratios of cash
- * or write-offs to revenue are monthly; the others are calculated from daily data.
+ * Reporting periods at which each Performance vs. Target metric is shown. At a period not listed,
+ * the metric is hidden from the table (no blank row). Rules: Gross A/R days and DNFB are calculated
+ * from weekly snapshots (week and month); A/R > 90 days from month-end snapshots (month only); ratios
+ * of cash or write-offs to revenue and net collection rate are monthly; clean claim rate is weekly
+ * and monthly; the others are calculated from daily data. A metric shown at a period shorter than it is calculated for (DNFB
+ * and Gross A/R days on the Daily tab) shows its latest weekly snapshot, labeled "as of <date>", as
+ * on the KPI card.
  */
 export const V1_FREQUENCY: Record<string, Cadence[]> = {
   gross_charges: D,
-  cash: D, cash_pct_gross: M,
-  gross_ar_days: M, ar_gt90_pct: M,
-  denial_dollar_rate: D, denial_dollars: D, denial_wo_pct_npsr: M,
-  clean_claim_rate: D, dnfb_days: W,
-  documentation_denial_rate: D, coding_denial_rate: D,
+  cash: D, cash_pct_gross: M, net_collection_rate: M,
+  gross_ar_days: D, ar_gt90_pct: M,
+  denial_dollar_rate: D, denial_dollars: D, denial_writeoffs: D, denial_wo_pct_npsr: M,
+  clean_claim_rate: W, dnfb_dollars: D, dnfb_days: D,
+  documentation_denial_rate: D, coding_denial_rate: D, late_charge_pct: D,
   front_end_denial_rate: D, fin_clearance_rate: D, pos_collections: D, pos_pct_sp_cash: D,
 };
 
@@ -109,14 +113,11 @@ export const V1_ELT_TABS: { id: string; label: string; groups: string[] }[] = [
   { id: 'access', label: 'Patient Access', groups: ['Patient Access'] },
 ];
 
-/** The 16 v1 metrics: the Performance vs. Target rows. */
+/** The 20 v1 metrics: the Performance vs. Target rows. */
 export const V1_TABLE_METRICS = V1_ELT_GROUPS.flatMap((g) => g.metrics);
 
-/** KPI card metrics that are not rows of Performance vs. Target. */
-export const V1_CARD_ONLY = [...new Set(CADENCES.flatMap((c) => V1_ELT_CADENCES[c].kpis))].filter((id) => !V1_TABLE_METRICS.includes(id));
-
-/** Every metric that v1 shows (the Metric Dictionary lists only these in v1). */
-export const V1_METRICS = [...V1_TABLE_METRICS, ...V1_CARD_ONLY];
+/** Every metric that v1 shows (the Metric Dictionary lists only these in v1). The KPI card metrics are all table rows. */
+export const V1_METRICS = V1_TABLE_METRICS;
 
 /**
  * Analytics tabs: the 20 v1 metrics by stage of the revenue cycle, as on the client KPI inventory.

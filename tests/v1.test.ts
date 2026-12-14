@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-  availableAt, CADENCES, V1_ANALYTICS, V1_ANALYTICS_METRICS, STAGES, V1_CARD_ONLY, V1_ELT_CADENCES, V1_ELT_GROUPS, V1_ELT_TABS, V1_FREQUENCY, V1_METRICS, V1_PAGES,
+  availableAt, CADENCES, V1_ANALYTICS, V1_ANALYTICS_METRICS, STAGES, V1_ELT_CADENCES, V1_ELT_GROUPS, V1_ELT_TABS, V1_FREQUENCY, V1_METRICS, V1_PAGES,
   V1_TABLE_METRICS, VERSION_LABEL, VERSION_QUERY, v1Views,
 } from '../src/config/v1';
 import { notInDataset } from '../src/config/datasetGaps';
@@ -41,22 +41,30 @@ describe('v1 scope', () => {
     expect(METRIC_BY_ID.denial_writeoffs.short).toBe('Write-offs $');
   });
 
-  it('has the 16 metrics in Performance vs. Target once each, gross in place of net where a gross version exists', () => {
+  it('has the 20 metrics in Performance vs. Target once each, gross in place of net where a gross version exists', () => {
     const ids = V1_ELT_GROUPS.flatMap((g) => g.metrics);
-    expect(ids).toHaveLength(16);
+    expect(ids).toHaveLength(20);
     expect(new Set(ids).size).toBe(ids.length);
     expect(V1_TABLE_METRICS).toEqual(ids);
     expect(ids).toContain('gross_charges');
     expect(ids).toContain('cash_pct_gross');
     expect(ids).toContain('gross_ar_days');
-    for (const id of ids) {
-      expect(METRIC_BY_ID[id], id).toBeDefined();
-      expect(notInDataset(id), id).toBe(false);
+    for (const id of ids) expect(METRIC_BY_ID[id], id).toBeDefined();
+    // Modeled sample data (not in the current dataset): only the two KPI card metrics.
+    expect(ids.filter(notInDataset).sort()).toEqual(['late_charge_pct', 'net_collection_rate']);
+  });
+
+  it('shows every KPI card metric as a Performance vs. Target row on the same tab', () => {
+    for (const c of CADENCES) {
+      for (const id of V1_ELT_CADENCES[c].kpis) {
+        expect(V1_TABLE_METRICS, `${c}: ${id}`).toContain(id);
+        expect(availableAt(id, c), `${c}: ${id}`).toBe(true);
+      }
     }
   });
 
-  it('lists the KPI card metrics that are not table rows', () => {
-    expect([...V1_CARD_ONLY].sort()).toEqual(['denial_writeoffs', 'dnfb_dollars', 'late_charge_pct', 'net_collection_rate']);
+  it('has the same 20 metrics in v1 as in Performance vs. Target', () => {
+    expect(V1_METRICS).toEqual(V1_TABLE_METRICS);
     expect(V1_METRICS).toHaveLength(20);
     for (const id of V1_METRICS) expect(v1Views(id), id).toEqual(['ELT Summary', 'Analytics']);
   });
@@ -77,16 +85,27 @@ describe('v1 scope', () => {
       expect(f, id).toContain('month');
       const finest = METRIC_BY_ID[id].finest;
       if (finest === 'month') expect(f, id).toEqual(['month']);
-      if (finest === 'week') expect(f, id).not.toContain('day');
+      // A weekly-snapshot metric is shown by day only as a KPI card metric of the Daily tab ("as of" the latest week),
+      // or as Gross A/R days (agreed: weekly and monthly, "as of" on the Daily tab).
+      if (finest === 'week' && f.includes('day')) expect(V1_ELT_CADENCES.day.kpis.includes(id) || id === 'gross_ar_days', id).toBe(true);
     }
+  });
+
+  it('calculates Gross A/R days by week (weekly A/R snapshots) and A/R > 90 days by month only', () => {
+    expect(METRIC_BY_ID.gross_ar_days.finest).toBe('week');
+    expect(METRIC_BY_ID.ar_gt90_pct.finest).toBe('month');
   });
 
   it('shows the frequency-specific table: monthly-only metrics hidden by day, others kept by month', () => {
     const at = (c: 'day' | 'week' | 'month') => V1_TABLE_METRICS.filter((id) => availableAt(id, c));
     expect(at('day')).not.toContain('cash_pct_gross');
-    expect(at('day')).not.toContain('dnfb_days');
+    expect(at('day')).not.toContain('clean_claim_rate');
+    expect(at('week')).toContain('clean_claim_rate');
+    expect(at('day')).toContain('dnfb_days');
     expect(at('week')).toContain('dnfb_days');
-    expect(at('week')).not.toContain('gross_ar_days');
+    expect(at('week')).toContain('gross_ar_days');
+    expect(at('week')).not.toContain('ar_gt90_pct');
+    expect(at('week')).not.toContain('net_collection_rate');
     expect(at('month')).toEqual(V1_TABLE_METRICS);
   });
 

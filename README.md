@@ -38,13 +38,15 @@ v1 is the simple, lovable, complete (SLC) release: the ELT Summary only, with no
 An ELT user opens it and sees overall RCM performance with no set-up. The Daily, Weekly and Monthly
 tabs are one global filter: the tab sets the period type, the headline KPI cards for that period,
 and the metrics in Performance vs. Target. The KPI cards are a curated snapshot (one metric a card);
-the table holds the 16 v1 metrics, gross in place of net where the catalog has a gross version
-(FN-02, CA-13, AR-06; DN-16 stays on NPSR). It shows the metrics available at that period
-(`V1_FREQUENCY` in `src/config/v1.ts`: 11 by day, 12 by week, 16 by month) and hides the others
-completely (no blank rows). For example, A/R is hidden by day and week, and DNFB days stays in the
-Monthly table though it is not a Monthly KPI. Some KPI card metrics are on the cards only, not rows
-of the table (`V1_CARD_ONLY`: DN-15, BL-07, CC-02, CA-04). A KPI card metric that the data holds
-only by month (A/R) or by week (DNFB) shows its latest snapshot with an "As of <date>" label. The
+the table holds the 20 v1 metrics, gross in place of net where the catalog has a gross version
+(FN-02, CA-13, AR-06; DN-16 stays on NPSR). **Every KPI card metric is also a row of the table on
+the same tab** (a test in `tests/v1.test.ts` checks this). The table shows the metrics available at
+that period (`V1_FREQUENCY` in `src/config/v1.ts`: 15 by day, 16 by week, 20 by month) and hides
+the others completely (no blank rows). For example, A/R > 90 days and net collection rate are
+monthly only, and clean claim rate is weekly and monthly. Gross A/R days (AR-06) is calculated by
+week and by month (weekly A/R snapshots, last 12 months only). A metric that the data holds only by
+week (DNFB $, DNFB days, Gross A/R days) shows its latest weekly snapshot on the Daily tab, on the
+card and in the table, with an "As of <date>" label. The
 card edge and tint show the status (green on target, amber watch, red off target, grey no target).
 Performance vs. Target is the detail view: Summary or Table (by day, week, month, quarter or year),
 with CSV export.
@@ -55,7 +57,7 @@ with CSV export.
 | Analytics | Three tabs by stage of the revenue cycle, from the 20 v1 metrics (each on one tab). **Front** (4): PA-02, PA-08, PA-22, PA-58. **Middle** (5): CO-04, CD-02, CC-02, BL-08, BL-07. **Back** (11): BL-01, DN-04, DN-05, DN-15, DN-16, AR-06, AR-07, CA-01, CA-13, CA-04, FN-02. Each tab has KPI cards, then a trend and a hospital breakdown for each group of related metrics, with a switch between the metrics in the group. On Middle (Charge, coding, documentation; DNFB) and Back (Billing, Denials, A/R, Cash) the groups are sub tabs, so a tab fits one screen. Uses the global period and hospital filters. | Every page and tab |
 | Worklists | Not shown | Shown (planned for v2) |
 | Filters | Period and hospital (ELT Summary bar). The KPI tab sets the period type. | Every filter, plus payer, service, RCM area, root cause |
-| Metric Dictionary | The 20 v1 metrics (16 in Performance vs. Target, 4 on the KPI cards only) | Every metric |
+| Metric Dictionary | The 20 v1 metrics (all in Performance vs. Target) | Every metric |
 
 \* Not in the current dataset: the card shows modeled sample data. v1 shows no asterisk and no
 asterisk legend (the full concept shows both). DN-15 (Denial write-offs) has the short name "Write-offs $", so the
@@ -268,7 +270,9 @@ The client KPI inventory (`src/config/kpiCoverage.ts`) keeps the client's own KP
 records the client sheet.
 
 **Shortest period** (`finest` on the metric): the shortest period type the metric is calculated for.
-Day by default. Week for DNFB metrics (weekly Saturday snapshots). Month for metrics that read month-end
+Day by default. Week for DNFB metrics (weekly Saturday snapshots) and Gross A/R days (weekly Saturday
+A/R snapshots for the last 12 months; they hold hospital, payer and service line and gross balance
+only, and no other metric reads them). Month for the other metrics that read month-end
 A/R snapshots, monthly costs, monthly revenue averages (CA-03, DN-01, DN-02) or monthly cohorts, and for
 the cash goal. For a shorter period these metrics show "–" with the reason in a tooltip.
 **Export to Excel (CSV)** downloads all metrics. The views are read from the page source files

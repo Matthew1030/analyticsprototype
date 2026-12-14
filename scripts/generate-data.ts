@@ -391,8 +391,11 @@ for (let day = genStartDay; day <= asOfDay; day++) {
 }
 const nAcc = A.fac.length;
 
-// ---------- A/R month-end snapshots ----------
-// Grain: month end x facility x payer x service line x age bucket x account status.
+// ---------- A/R snapshots (weekly Saturdays and month ends) ----------
+// Grain: snapshot day x facility x payer x service line x age bucket x account status.
+// Weekly snapshots (Saturdays that are not month ends) let Gross A/R days (AR-06) show by week. They
+// hold facility x payer x service line and gross only (age bucket, account status, net and count 0), to keep ar.json small:
+// AR-06 ignores the aging and status filters, and every other A/R reader uses month ends only.
 // Values are scaled by the sample weight (they are system-level aggregates).
 const arAgeOf = (age: number) => AR_AGE.findIndex((b) => age >= b.min && age <= b.max);
 /** Status of an account at a snapshot date. */
@@ -406,8 +409,14 @@ function statusAt(i: number, E: number): number {
   return 2;
 }
 const arMap = new Map<string, number[]>();
-for (let mi = windowStartMi - 1; mi <= endMi; mi++) {
-  const E = monthEndDay(mi);
+const arSnapDays = new Set<number>();
+for (let mi = windowStartMi - 1; mi <= endMi; mi++) arSnapDays.add(monthEndDay(mi));
+// Weekly A/R snapshots for the last 12 months only (53 weeks), to keep the data files under budget.
+for (let d = asOfDay - 7 * 53; d <= asOfDay; d++) if (weekday(d) === 6) arSnapDays.add(d);
+const monthEnds = new Set<number>();
+for (let mi = windowStartMi - 1; mi <= endMi; mi++) monthEnds.add(monthEndDay(mi));
+for (const E of [...arSnapDays].sort((a, b) => a - b)) {
+  const full = monthEnds.has(E);
   for (let i = 0; i < nAcc; i++) {
     const dd = A.dd[i];
     if (dd > E) continue;
@@ -418,9 +427,10 @@ for (let mi = windowStartMi - 1; mi <= endMi; mi++) {
     const g = A.gross[i] - cash;
     const nn = A.net[i] - cash;
     if (g <= 0) continue;
-    const k = `${E}|${A.fac[i]}|${A.payer[i]}|${A.svc[i]}|${arAgeOf(E - dd)}|${statusAt(i, E)}`;
+    const k = full ? `${E}|${A.fac[i]}|${A.payer[i]}|${A.svc[i]}|${arAgeOf(E - dd)}|${statusAt(i, E)}` : `${E}|${A.fac[i]}|${A.payer[i]}|${A.svc[i]}|0|0`;
     const row = arMap.get(k) ?? [0, 0, 0];
-    row[0] += g; row[1] += Math.max(0, nn); row[2] += 1;
+    row[0] += g;
+    if (full) { row[1] += Math.max(0, nn); row[2] += 1; } // weekly rows: gross only (AR-06)
     arMap.set(k, row);
   }
 }
