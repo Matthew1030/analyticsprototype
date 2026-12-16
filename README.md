@@ -41,15 +41,43 @@ and the metrics in Performance vs. Target. The KPI cards are a curated snapshot 
 the table holds the 20 v1 metrics, gross in place of net where the catalog has a gross version
 (FN-02, CA-13, AR-06; DN-16 stays on NPSR). **Every KPI card metric is also a row of the table on
 the same tab** (a test in `tests/v1.test.ts` checks this). The table shows the metrics available at
-that period (`V1_FREQUENCY` in `src/config/v1.ts`: 15 by day, 16 by week, 20 by month) and hides
-the others completely (no blank rows). For example, A/R > 90 days and net collection rate are
-monthly only, and clean claim rate is weekly and monthly. Gross A/R days (AR-06) is calculated by
-week and by month (weekly A/R snapshots, last 12 months only). A metric that the data holds only by
-week (DNFB $, DNFB days, Gross A/R days) shows its latest weekly snapshot on the Daily tab, on the
-card and in the table, with an "As of <date>" label. The
+that period (`V1_FREQUENCY` in `src/config/v1.ts`: 12 by day, 17 by week, 20 by month; see the table
+below) and hides the others completely (no blank rows). Gross A/R days (AR-06) and A/R > 90 days
+(AR-07) are calculated by week and by month (weekly A/R snapshots, last 12 months only). A metric
+that the data holds only by week (DNFB $, DNFB days, Gross A/R days, A/R > 90 days) shows its
+latest weekly snapshot on the Daily tab, on the card and in the table, with an "As of <date>"
+label. The
 card edge and tint show the status (green on target, amber watch, red off target, grey no target).
 Performance vs. Target is the detail view: Summary or Table (by day, week, month, quarter or year),
 with CSV export.
+
+v1 metrics by reporting period (X = shown in Performance vs. Target on that tab):
+
+| Area | Code | Metric | Daily | Weekly | Monthly |
+|---|---|---|:-:|:-:|:-:|
+| Financial | FN-02 | Gross charges | X | X | X |
+| Cash | CA-01 | Cash collections | X | X | X |
+| Cash | CA-13 | Cash as % of gross revenue | | | X |
+| Cash | CA-04 | Net collection rate \* | | | X |
+| A/R | AR-06 | Gross A/R days | X ¹ | X ² | X |
+| A/R | AR-07 | A/R > 90 days | X ¹ | X ² | X |
+| Denials | DN-04 | Initial denials % of gross revenue | | X | X |
+| Denials | DN-05 | Initial denials ($) | X | X | X |
+| Denials | DN-15 | Denial write-offs | X | X | X |
+| Denials | DN-16 | Denial write-offs % of NPSR | | | X |
+| Billing | BL-01 | Clean claim rate | | X | X |
+| Billing | BL-07 | DNFB ($) | X ¹ | X | X |
+| Billing | BL-08 | Days in DNFB | X ¹ | X | X |
+| Mid-cycle | CD-02 | Documentation-related denial rate | | X | X |
+| Mid-cycle | CO-04 | Coding denial rate | | X | X |
+| Mid-cycle | CC-02 | Late charges (% of gross revenue) \* | X | X | X |
+| Patient Access | PA-02 | Front-end denial rate | | X | X |
+| Patient Access | PA-08 | Financial clearance rate | X | X | X |
+| Patient Access | PA-22 | Point-of-service collections | X | X | X |
+| Patient Access | PA-58 | POS collections % of total self-pay cash | X | X | X |
+
+¹ Latest weekly snapshot, labeled "As of <date>" (no daily value). ² Last 12 months of data only;
+no weekly value with a service line or patient type filter (full concept).
 
 | | v1 (default) | Full concept |
 |---|---|---|
@@ -270,9 +298,9 @@ The client KPI inventory (`src/config/kpiCoverage.ts`) keeps the client's own KP
 records the client sheet.
 
 **Shortest period** (`finest` on the metric): the shortest period type the metric is calculated for.
-Day by default. Week for DNFB metrics (weekly Saturday snapshots) and Gross A/R days (weekly Saturday
-A/R snapshots for the last 12 months; they hold hospital, payer and service line and gross balance
-only, and no other metric reads them). Month for the other metrics that read month-end
+Day by default. Week for DNFB metrics (weekly Saturday snapshots), Gross A/R days and A/R > 90 days
+(weekly Saturday A/R snapshots for the last 12 months; they hold hospital, payer, 0–90 / 91+ days and
+billed status, gross balance only, and no other metric reads them). Month for the other metrics that read month-end
 A/R snapshots, monthly costs, monthly revenue averages (CA-03, DN-01, DN-02) or monthly cohorts, and for
 the cash goal. For a shorter period these metrics show "–" with the reason in a tooltip.
 **Export to Excel (CSV)** downloads all metrics. The views are read from the page source files

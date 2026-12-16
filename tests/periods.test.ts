@@ -60,7 +60,7 @@ describe('metrics by day and week', () => {
   });
 
   it('shows no value, with a reason, for metrics that need a month', () => {
-    for (const id of ['ar_gt90_pct', 'cash_pct_npsr', 'avoidable_wo_pct_net', 'net_collection_rate']) {
+    for (const id of ['cash_pct_npsr', 'avoidable_wo_pct_net', 'net_collection_rate']) {
       for (const p of [day, week]) {
         const r = evaluate(METRIC_BY_ID[id], e, p, {});
         expect(r.value, `${id} ${p.kind}`).toBeNull();
@@ -82,6 +82,23 @@ describe('metrics by day and week', () => {
     const o = evaluate(METRIC_BY_ID.gross_ar_days, e, old, {});
     expect(o.value).toBeNull();
     expect(o.noData).toMatch(/12 months/);
+  });
+
+  it('calculates A/R > 90 days by week (weekly A/R snapshots) but not by day', () => {
+    const r = evaluate(METRIC_BY_ID.ar_gt90_pct, e, week, {}).value!;
+    expect(r).toBeGreaterThan(0);
+    expect(r).toBeLessThan(1);
+    expect(evaluate(METRIC_BY_ID.ar_gt90_pct, e, day, {}).value).toBeNull();
+    const m = evaluate(METRIC_BY_ID.ar_gt90_pct, e, monthPeriod(ds.meta.endMonth), {}).value!;
+    expect(Math.abs(r - m)).toBeLessThan(0.1);
+    // Weekly snapshots have no service line split: no weekly value with a service line filter, with the reason.
+    for (const id of ['gross_ar_days', 'ar_gt90_pct']) {
+      const f = evaluate(METRIC_BY_ID[id], e, week, { serviceLine: [0] });
+      expect(f.value, id).toBeNull();
+      expect(f.noData, id).toMatch(/service line/);
+      expect(evaluate(METRIC_BY_ID[id], e, week, { patientType: [0] }).value, id).toBeNull();
+      expect(evaluate(METRIC_BY_ID[id], e, monthPeriod(ds.meta.endMonth), { serviceLine: [0] }).value, id).not.toBeNull();
+    }
   });
 
   it('reads the other A/R metrics from month-end snapshots only', () => {

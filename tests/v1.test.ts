@@ -86,14 +86,27 @@ describe('v1 scope', () => {
       const finest = METRIC_BY_ID[id].finest;
       if (finest === 'month') expect(f, id).toEqual(['month']);
       // A weekly-snapshot metric is shown by day only as a KPI card metric of the Daily tab ("as of" the latest week),
-      // or as Gross A/R days (agreed: weekly and monthly, "as of" on the Daily tab).
-      if (finest === 'week' && f.includes('day')) expect(V1_ELT_CADENCES.day.kpis.includes(id) || id === 'gross_ar_days', id).toBe(true);
+      // or as an A/R metric (agreed: Gross A/R days and A/R > 90 days daily, weekly and monthly, "as of" on the Daily tab).
+      if (finest === 'week' && f.includes('day')) expect(V1_ELT_CADENCES.day.kpis.includes(id) || ['gross_ar_days', 'ar_gt90_pct'].includes(id), id).toBe(true);
     }
   });
 
-  it('calculates Gross A/R days by week (weekly A/R snapshots) and A/R > 90 days by month only', () => {
+  it('calculates Gross A/R days and A/R > 90 days by week (weekly A/R snapshots)', () => {
     expect(METRIC_BY_ID.gross_ar_days.finest).toBe('week');
-    expect(METRIC_BY_ID.ar_gt90_pct.finest).toBe('month');
+    expect(METRIC_BY_ID.ar_gt90_pct.finest).toBe('week');
+  });
+
+  it('gives the agreed reporting periods (client review of the v1 metric table)', () => {
+    const D = ['day', 'week', 'month'], W = ['week', 'month'], M = ['month'];
+    expect(V1_FREQUENCY).toEqual({
+      gross_charges: D,
+      cash: D, cash_pct_gross: M, net_collection_rate: M,
+      gross_ar_days: D, ar_gt90_pct: D,
+      denial_dollar_rate: W, denial_dollars: D, denial_writeoffs: D, denial_wo_pct_npsr: M,
+      clean_claim_rate: W, dnfb_dollars: D, dnfb_days: D,
+      documentation_denial_rate: W, coding_denial_rate: W, late_charge_pct: D,
+      front_end_denial_rate: W, fin_clearance_rate: D, pos_collections: D, pos_pct_sp_cash: D,
+    });
   });
 
   it('shows the frequency-specific table: monthly-only metrics hidden by day, others kept by month', () => {
@@ -104,7 +117,12 @@ describe('v1 scope', () => {
     expect(at('day')).toContain('dnfb_days');
     expect(at('week')).toContain('dnfb_days');
     expect(at('week')).toContain('gross_ar_days');
-    expect(at('week')).not.toContain('ar_gt90_pct');
+    expect(at('day')).toContain('ar_gt90_pct');
+    expect(at('week')).toContain('ar_gt90_pct');
+    for (const id of ['denial_dollar_rate', 'documentation_denial_rate', 'coding_denial_rate', 'front_end_denial_rate']) {
+      expect(at('day'), id).not.toContain(id);
+      expect(at('week'), id).toContain(id);
+    }
     expect(at('week')).not.toContain('net_collection_rate');
     expect(at('month')).toEqual(V1_TABLE_METRICS);
   });

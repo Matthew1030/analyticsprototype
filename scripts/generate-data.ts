@@ -393,10 +393,14 @@ const nAcc = A.fac.length;
 
 // ---------- A/R snapshots (weekly Saturdays and month ends) ----------
 // Grain: snapshot day x facility x payer x service line x age bucket x account status.
-// Weekly snapshots (Saturdays that are not month ends) let Gross A/R days (AR-06) show by week. They
-// hold facility x payer x service line and gross only (age bucket, account status, net and count 0), to keep ar.json small:
-// AR-06 ignores the aging and status filters, and every other A/R reader uses month ends only.
+// Weekly snapshots (Saturdays that are not month ends) let Gross A/R days (AR-06) and A/R > 90 days
+// (AR-07) show by week. To keep ar.json small they hold no service line (0; AR-06 and AR-07 give no
+// weekly value with a service line or patient type filter), gross only (net and count 0), age as 0–90 (0)
+// or 91+ (1), and the billed status as one account status (unbilled 0, billed insurance 2, billed
+// self pay 6). AR-06 and AR-07 need no more; every other A/R reader uses month ends only.
 // Values are scaled by the sample weight (they are system-level aggregates).
+/** Weekly rows: each account status as the first status of its billed status (0, 0, 2, 2, 2, 2, 6). */
+const WEEKLY_STATUS = [0, 0, 2, 2, 2, 2, 6];
 const arAgeOf = (age: number) => AR_AGE.findIndex((b) => age >= b.min && age <= b.max);
 /** Status of an account at a snapshot date. */
 function statusAt(i: number, E: number): number {
@@ -427,7 +431,9 @@ for (const E of [...arSnapDays].sort((a, b) => a - b)) {
     const g = A.gross[i] - cash;
     const nn = A.net[i] - cash;
     if (g <= 0) continue;
-    const k = full ? `${E}|${A.fac[i]}|${A.payer[i]}|${A.svc[i]}|${arAgeOf(E - dd)}|${statusAt(i, E)}` : `${E}|${A.fac[i]}|${A.payer[i]}|${A.svc[i]}|0|0`;
+    const st = statusAt(i, E);
+    const k = full ? `${E}|${A.fac[i]}|${A.payer[i]}|${A.svc[i]}|${arAgeOf(E - dd)}|${st}`
+      : `${E}|${A.fac[i]}|${A.payer[i]}|0|${E - dd > 90 ? 1 : 0}|${WEEKLY_STATUS[st]}`;
     const row = arMap.get(k) ?? [0, 0, 0];
     row[0] += g;
     if (full) { row[1] += Math.max(0, nn); row[2] += 1; } // weekly rows: gross only (AR-06)

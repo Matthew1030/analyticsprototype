@@ -15,7 +15,7 @@
 // headline KPI cards for that period, and the metrics in Performance vs. Target (only the metrics
 // available at that period, see V1_FREQUENCY; the others are hidden, with no blank rows). The trend
 // follows the period type. Every KPI card metric is also a row of Performance vs. Target on the
-// same tab. A metric that is calculated only by week (DNFB, Gross A/R days) shows its latest
+// same tab. A metric that is calculated only by week (DNFB, Gross A/R days, A/R > 90 days) shows its latest
 // snapshot on the Daily tab, labeled "As of <date>". The KPI cards do not drill through. A
 // row click puts the metric on the Selected Metric Trends chart.
 
