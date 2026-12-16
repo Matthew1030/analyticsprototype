@@ -116,8 +116,17 @@ const insuredSel = (c: Ctx): Ctx => {
   return { ...c, sel: { ...c.sel, financialClass: cur?.length ? all.filter((i) => cur.includes(i)) : all } };
 };
 const arDay = (c: Ctx) => c.e.snapshotDayOnOrBefore('ar', c.r.endDay);
-/** Latest A/R snapshot including the weekly summary ones (Gross A/R days only: no aging or status split). */
-const arDayWeekly = (c: Ctx) => c.e.snapshotDayOnOrBefore('ar', c.r.endDay, { weekly: true });
+/**
+ * Snapshot day for AR-06 and AR-07, the A/R metrics calculated by week. A week reads the summary
+ * snapshot of its own Saturday (weekly snapshots cover the last 12 months, with no service line
+ * split: no weekly value with a service line or patient type filter). Longer periods read the month-end snapshot.
+ */
+const arDayWeekly = (c: Ctx) => {
+  if (c.r.grain !== 'week') return arDay(c);
+  if (c.sel.serviceLine?.length || c.sel.patientType?.length) return null;
+  return c.e.snapshotDayOnOrBefore('ar', c.r.endDay, { weekly: true }) === c.r.endDay ? c.r.endDay : null;
+};
+const WEEKLY_AR_NOTE = 'No data for the current filters. By week: weekly A/R snapshots cover the last 12 months and have no service line split (clear the service line and patient type filters).';
 const dnfbDay = (c: Ctx) => c.e.snapshotDayOnOrBefore('dnfb', c.r.endDay);
 const ar = (c: Ctx, col: 'gross' | 'net', f: { billed?: number[]; ageMin?: number; ageMax?: number } = {}) => {
   const d = arDay(c);
@@ -501,26 +510,30 @@ export const METRICS: MetricDef[] = [
   },
   {
     id: 'gross_ar_days', code: 'AR-06', name: 'Gross A/R days', area: 'A/R', unit: 'days', direction: 'down', type: 'balance', page: 'ar', finest: 'week',
-    noDataNote: 'No data for the current filters, or the week is more than 12 months before the latest data (weekly A/R snapshots cover the last 12 months).',
+    noDataNote: WEEKLY_AR_NOTE,
     definition: 'Period-end gross accounts receivable (weekly Saturday or month-end snapshot) divided by trailing average daily gross patient service revenue.',
     calculation: 'Ending Gross AR ÷ (Trailing 90-Day Gross Patient Service Revenue ÷ 90)',
     formula: 'Gross A/R at period end / average daily gross revenue (last 90 days)',
     sourceFields: ['ar_snapshot.gross_balance', 'account.gross_charges'], multiDef: true, fact: 'ar',
     compute: (c0) => {
       const c = whole(c0);
-      // A week reads the snapshot of its own Saturday (weekly snapshots cover the last 12 months only);
-      // longer periods read the month-end snapshot, as the other A/R metrics do.
-      const d = c.r.grain === 'week' ? (arDayWeekly(c) === c.r.endDay ? c.r.endDay : null) : arDay(c);
+      const d = arDayWeekly(c);
       return d === null ? null : div(c.e.snapshot('ar', 'gross', d, c.sel), adgr(c, d));
     },
   },
   {
-    id: 'ar_gt90_pct', code: 'AR-07', name: 'A/R > 90 days', area: 'A/R', unit: 'pct', direction: 'down', type: 'balance', page: 'ar', finest: 'month',
+    id: 'ar_gt90_pct', code: 'AR-07', name: 'A/R > 90 days', area: 'A/R', unit: 'pct', direction: 'down', type: 'balance', page: 'ar', finest: 'week',
+    noDataNote: WEEKLY_AR_NOTE,
     definition: 'Percentage of billed insurance A/R in the 91+ day aging buckets (workbook: Billed Ins > 90 % Total Billed Ins). Self-pay balances are left out.',
     calculation: '(Billed Insurance AR in 91+ Buckets ÷ Total Billed Insurance AR) × 100, period-end snapshot',
     formula: 'Billed insurance A/R aged 91+ days / total billed insurance A/R',
     sourceFields: ['ar_snapshot.gross_balance', 'ar_snapshot.aging_bucket', 'ar_snapshot.billed_status', 'ar_snapshot.financial_class'], fact: 'ar',
-    compute: (c0) => { const c = insuredSel(whole(c0)); const a = ar(c, 'gross', { ageMin: 1, billed: [1, 2] }); const b = ar(c, 'gross', { billed: [1, 2] }); return a === null || b === null ? null : div(a, b); },
+    compute: (c0) => {
+      const c = insuredSel(whole(c0));
+      const d = arDayWeekly(c);
+      if (d === null) return null;
+      return div(c.e.snapshot('ar', 'gross', d, c.sel, { ageMin: 1, billed: [1, 2] }), c.e.snapshot('ar', 'gross', d, c.sel, { billed: [1, 2] }));
+    },
   },
   {
     id: 'ar_gt180_pct', code: 'AR-08', name: 'A/R > 180 days', area: 'A/R', unit: 'pct', direction: 'down', type: 'balance', page: 'ar', finest: 'month',

@@ -24,7 +24,7 @@ export type Cadence = 'day' | 'week' | 'month';
  * ELT Summary reporting-period tabs (Daily, Weekly, Monthly), each with its headline KPI cards (one
  * catalog metric a card). The tab is the one period filter for the page: it sets the KPI cards and
  * the metrics in Performance vs. Target (see V1_FREQUENCY). A card metric that is calculated only by
- * week (DNFB, Gross A/R days) shows its latest weekly snapshot on the Daily tab, labeled "As of <date>".
+ * week (DNFB) shows its latest weekly snapshot on the Daily tab, labeled "As of <date>".
  */
 export const V1_ELT_CADENCES: Record<Cadence, { label: string; kpis: string[] }> = {
   day: {
@@ -85,21 +85,22 @@ const M: Cadence[] = ['month'];
 
 /**
  * Reporting periods at which each Performance vs. Target metric is shown. At a period not listed,
- * the metric is hidden from the table (no blank row). Rules: Gross A/R days and DNFB are calculated
- * from weekly snapshots (week and month); A/R > 90 days from month-end snapshots (month only); ratios
- * of cash or write-offs to revenue and net collection rate are monthly; clean claim rate is weekly
- * and monthly; the others are calculated from daily data. A metric shown at a period shorter than it is calculated for (DNFB
- * and Gross A/R days on the Daily tab) shows its latest weekly snapshot, labeled "as of <date>", as
- * on the KPI card.
+ * the metric is hidden from the table (no blank row). Agreed with the client:
+ * - Gross A/R days, A/R > 90 days and DNFB are calculated from weekly snapshots (week and month).
+ *   On the Daily tab they show the latest weekly snapshot, labeled "as of <date>", as on the KPI card.
+ * - Weekly and monthly only: clean claim rate, initial denials % of gross revenue, documentation and
+ *   coding denial rates, front-end denial rate.
+ * - Monthly only: ratios of cash or write-offs to revenue, net collection rate.
+ * - Daily, weekly and monthly: the others (calculated from daily data).
  */
 export const V1_FREQUENCY: Record<string, Cadence[]> = {
   gross_charges: D,
   cash: D, cash_pct_gross: M, net_collection_rate: M,
-  gross_ar_days: D, ar_gt90_pct: M,
-  denial_dollar_rate: D, denial_dollars: D, denial_writeoffs: D, denial_wo_pct_npsr: M,
+  gross_ar_days: D, ar_gt90_pct: D,
+  denial_dollar_rate: W, denial_dollars: D, denial_writeoffs: D, denial_wo_pct_npsr: M,
   clean_claim_rate: W, dnfb_dollars: D, dnfb_days: D,
-  documentation_denial_rate: D, coding_denial_rate: D, late_charge_pct: D,
-  front_end_denial_rate: D, fin_clearance_rate: D, pos_collections: D, pos_pct_sp_cash: D,
+  documentation_denial_rate: W, coding_denial_rate: W, late_charge_pct: D,
+  front_end_denial_rate: W, fin_clearance_rate: D, pos_collections: D, pos_pct_sp_cash: D,
 };
 
 /** True when the metric is shown in Performance vs. Target for the reporting period. */
